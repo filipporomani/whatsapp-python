@@ -11,7 +11,10 @@ from typing import Any, Callable, Optional, Union
 import aiohttp
 import requests
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import PlainTextResponse
 from uvicorn import run as _run
+
+_log = logging.getLogger("whatsapp")
 
 from .constants import VERSION
 from .errors import Handle
@@ -121,6 +124,16 @@ from .async_ext._static import (
 )
 
 
+def _version_tuple(version: str) -> tuple[int, ...]:
+    parts: list[int] = []
+    for piece in version.split("."):
+        digits = "".join(ch for ch in piece if ch.isdigit())
+        if not digits:
+            break
+        parts.append(int(digits))
+    return tuple(parts) or (0,)
+
+
 def _check_package_update(current_version: str) -> None:
     try:
         latest = str(
@@ -129,27 +142,19 @@ def _check_package_update(current_version: str) -> None:
             ).json()["info"]["version"]
         )
     except Exception as exc:  # noqa: BLE001
-        logging.debug("Skipped package update check: %s", exc)
+        _log.debug("Skipped package update check: %s", exc)
         return
 
     if current_version == latest:
         return
 
-    try:
-        version_int = int(current_version.replace(".", ""))
-    except ValueError:
-        version_int = 0
-    try:
-        latest_int = int(latest.replace(".", ""))
-    except ValueError:
-        latest_int = 0
-
-    # Avoid false positives such as 1.0.10 vs 1.0.2 when using local builds.
-    if version_int >= latest_int:
+    current_t = _version_tuple(current_version)
+    latest_t = _version_tuple(latest)
+    if current_t >= latest_t:
         return
 
-    if version_int == 0:
-        logging.critical(
+    if current_t == (0,):
+        _log.critical(
             "There was an error while checking for updates, please check for "
             "updates manually. This may be due to the version being a "
             "post-release version (e.g. 1.0.0.post1) or a pre-release version "
@@ -157,7 +162,7 @@ def _check_package_update(current_version: str) -> None:
             "MAY BREAK YOUR CODE IF NOT PROPERLY UPDATED."
         )
     else:
-        logging.critical(
+        _log.critical(
             "Whatsapp-python is out of date. Please update to the latest "
             "version %s. READ THE CHANGELOG BEFORE UPDATING. NEW VERSIONS MAY "
             "BREAK YOUR CODE IF NOT PROPERLY UPDATED.",
@@ -189,7 +194,7 @@ class WhatsApp:
             version[str]: Graph API version (``\"latest\"`` or e.g. ``\"v27.0\"``)
         """
 
-        logging.getLogger(__name__).addHandler(logging.NullHandler())
+        _log.addHandler(logging.NullHandler())
 
         self.l = phone_number_id
 
@@ -197,10 +202,10 @@ class WhatsApp:
             # use first phone number id as default
             phone_number_id = phone_number_id[list(phone_number_id.keys())[0]]
         elif phone_number_id == "":
-            logging.error("Phone number ID not provided")
+            _log.error("Phone number ID not provided")
             raise ValueError("Phone number ID not provided but required")
         elif isinstance(phone_number_id, str):
-            logging.critical(
+            _log.critical(
                 "The phone number ID should be a dictionary of phone numbers and their IDs. Using strings is deprecated."
             )
             raise ValueError(
@@ -214,10 +219,10 @@ class WhatsApp:
             _check_package_update(self.VERSION)
 
         if token == "":
-            logging.error("Token not provided")
+            _log.error("Token not provided")
             raise ValueError("Token not provided but required")
         if phone_number_id == "":
-            logging.error("Phone number ID not provided")
+            _log.error("Phone number ID not provided")
             raise ValueError("Phone number ID not provided but required")
 
         self.token = token
@@ -236,12 +241,13 @@ class WhatsApp:
             "Content-Type": "application/json",
             "Authorization": f"Bearer {self.token}",
         }
+        # Scope logging to this package — never call logging.disable() globally.
         if logger is False:
-            logging.disable(logging.INFO)
-            logging.disable(logging.ERROR)
-        if debug is False:
-            logging.disable(logging.DEBUG)
-            logging.disable(logging.ERROR)
+            _log.setLevel(logging.CRITICAL + 1)
+        elif debug is False:
+            _log.setLevel(logging.INFO)
+        else:
+            _log.setLevel(logging.DEBUG)
 
         self.app = FastAPI()
 
@@ -250,12 +256,13 @@ class WhatsApp:
         @self.app.get("/")
         async def verify_endpoint(r: Request):
             if r.query_params.get("hub.verify_token") == self.verify_token:
-                logging.debug("Webhook verified successfully")
-                challenge = r.query_params.get("hub.challenge")
+                _log.debug("Webhook verified successfully")
+                challenge = r.query_params.get("hub.challenge") or ""
                 await self.verification_handler(challenge)
                 await self.other_handler(challenge)
-                return int(challenge)
-            logging.error("Webhook Verification failed - token mismatch")
+                # Meta expects the raw challenge body, not a JSON number.
+                return PlainTextResponse(content=str(challenge))
+            _log.error("Webhook Verification failed - token mismatch")
             await self.verification_handler(False)
             await self.other_handler(False)
             return {"success": False}
@@ -269,7 +276,7 @@ class WhatsApp:
                     return {"success": False}
                 # Avoid logging raw webhook payloads — they contain phone numbers
                 # and message content that CodeQL treats as sensitive clear-text data.
-                logging.debug("Received webhook payload")
+                _log.debug("Received webhook payload")
 
                 changed = self.changed_field(data)
                 if changed == "messages":
@@ -278,9 +285,12 @@ class WhatsApp:
                         msg = self.create_message(data=data)
                         await self.message_handler(msg)
                         await self.other_handler(msg)
+                    else:
+                        # Delivery/read status updates (no inbound message body).
+                        await self.other_handler(data)
                 return {"success": True}
             except Exception as e:
-                logging.error(f"Error parsing message: {e}")
+                _log.error("Error parsing message: %s", e)
                 raise HTTPException(
                     status_code=500, detail={"success": False, "error": str(e)}
                 )

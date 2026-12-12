@@ -26,7 +26,7 @@ async def send_location(
     try:
         sender = dict(self.l)[sender]
 
-    except:
+    except Exception:
         sender = self.phone_number_id
 
     if sender == None:
@@ -89,7 +89,7 @@ async def send_image(
     try:
         sender = dict(self.l)[sender]
 
-    except:
+    except Exception:
         sender = self.phone_number_id
 
     if sender == None:
@@ -155,7 +155,7 @@ async def send_sticker(
     try:
         sender = dict(self.l)[sender]
 
-    except:
+    except Exception:
         sender = self.phone_number_id
 
     if sender == None:
@@ -217,7 +217,7 @@ async def send_audio(
     try:
         sender = dict(self.l)[sender]
 
-    except:
+    except Exception:
         sender = self.phone_number_id
 
     if sender == None:
@@ -273,7 +273,7 @@ async def send_video(
     try:
         sender = dict(self.l)[sender]
 
-    except:
+    except Exception:
         sender = self.phone_number_id
 
     if sender == None:
@@ -336,7 +336,7 @@ async def send_document(
     try:
         sender = dict(self.l)[sender]
 
-    except:
+    except Exception:
         sender = self.phone_number_id
 
     if sender == None:

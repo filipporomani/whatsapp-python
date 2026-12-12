@@ -43,7 +43,7 @@ async def send_button(
     try:
         sender = dict(self.l)[sender]
 
-    except:
+    except Exception:
         sender = self.phone_number_id
 
     if sender == None:
@@ -86,7 +86,7 @@ async def send_reply_button(
     try:
         sender = dict(self.l)[sender]
 
-    except:
+    except Exception:
         sender = self.phone_number_id
 
     if sender == None:
