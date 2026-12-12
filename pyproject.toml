@@ -3,19 +3,37 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name="whatsapp-python"
-authors = [{name="Filippo Romani", email="mail@filipporomani.it"}]
-description="Open source Python wrapper for the WhatsApp Cloud API"
+name = "whatsapp-python"
+authors = [{ name = "Filippo Romani", email = "mail@filipporomani.it" }]
+description = "Python client for the WhatsApp Cloud API (Meta Graph API): send messages, media, templates, Flows, and handle webhooks."
 readme = "README.md"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
-classifiers=[
-    "Development Status :: 4 - Beta",
+keywords = [
+    "whatsapp",
+    "whatsapp-api",
+    "whatsapp-cloud-api",
+    "whatsapp-business",
+    "meta",
+    "facebook",
+    "graph-api",
+    "messaging",
+    "chatbot",
+    "bot",
+    "webhook",
+    "async",
+    "aiohttp",
+    "fastapi",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
-    "Intended Audience :: Customer Service",
-    "Intended Audience :: Education",
     "Intended Audience :: Telecommunications Industry",
-    "Topic :: Software Development :: Build Tools",
     "License :: OSI Approved :: GNU Affero General Public License v3",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -23,14 +41,11 @@ classifiers=[
     "Programming Language :: Python :: 3.14",
     "Topic :: Communications :: Chat",
     "Topic :: Communications :: Telephony",
-    "Topic :: Internet :: WWW/HTTP :: HTTP Servers",
-    "Topic :: Internet :: WWW/HTTP :: WSGI :: Application",
+    "Topic :: Internet :: WWW/HTTP",
     "Topic :: Software Development :: Libraries :: Python Modules",
-
+    "Typing :: Typed",
 ]
-dynamic = [
-  "version"
-]
+dynamic = ["version"]
 dependencies = [
     "fastapi",
     "uvicorn",
@@ -43,11 +58,10 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/filipporomani/whatsapp-python"
-Docs = "https://github.com/filipporomani/whatsapp-python/wiki"
-"Issues Reporting" = "https://github.com/filipporomani/whatsapp-python/issues"
-Download = "https://github.com/filipporomani/whatsapp-python/releases/latest"
+Documentation = "https://github.com/filipporomani/whatsapp-python/wiki"
+Repository = "https://github.com/filipporomani/whatsapp-python"
+Issues = "https://github.com/filipporomani/whatsapp-python/issues"
 Changelog = "https://github.com/filipporomani/whatsapp-python/releases"
-
 
 [project.optional-dependencies]
 test = ["pytest>=8.0", "httpx"]

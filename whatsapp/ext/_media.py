@@ -24,7 +24,7 @@ def upload_media(self, media: str, sender=None) -> Union[Dict[Any, Any], None]:
     try:
         sender = dict(self.l)[sender]
 
-    except:
+    except Exception:
         sender = self.phone_number_id
 
     if sender == None:

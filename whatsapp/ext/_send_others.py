@@ -22,7 +22,7 @@ def send_custom_json(self, data: dict, recipient_id: str = "", sender=None):
     try:
         sender = dict(self.l)[sender]
 
-    except:
+    except Exception:
         sender = self.phone_number_id
 
     if sender == None:
@@ -83,7 +83,7 @@ def send_contacts(
     try:
         sender = dict(self.l)[sender]
 
-    except:
+    except Exception:
         sender = self.phone_number_id
 
     if sender == None:

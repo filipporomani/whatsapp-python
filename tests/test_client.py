@@ -34,7 +34,7 @@ def test_pinned_version_sets_urls():
     assert app.LATEST == "v27.0"
     assert app.base_url == "https://graph.facebook.com/v27.0"
     assert app.url == "https://graph.facebook.com/v27.0/123456789/messages"
-    assert app.VERSION == "4.5.0"
+    assert app.VERSION == "4.5.1"
 
 
 def test_create_message_and_send_payload():
@@ -193,7 +193,7 @@ def test_webhook_verification_and_message_dispatch():
 
     ok = client.get("/", params={"hub.verify_token": "verify-me", "hub.challenge": "42"})
     assert ok.status_code == 200
-    assert ok.json() == 42
+    assert ok.text == "42"
 
     bad = client.get("/", params={"hub.verify_token": "nope", "hub.challenge": "42"})
     assert bad.status_code == 200

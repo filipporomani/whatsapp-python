@@ -1,106 +1,116 @@
 <div align="center">
   <img src="https://gist.githubusercontent.com/boywithkeyboard/e8dc5b1810bd29e1d70346ca11d7f09d/raw/7f7eeea482f5047e62944e54182aa26c89cc299a/whatsapp_python.svg" alt="logo" width="128px">
   <h1>whatsapp-python</h1>
-  <p>Free, open-source Python wrapper for the <a href="https://developers.facebook.com/docs/whatsapp/cloud-api">WhatsApp Cloud API</a>.<br>Forked from <a href="https://github.com/Neurotech-HQ/heyoo">Neurotech-HQ/heyoo</a>.
+  <p>Open-source Python client for the <a href="https://developers.facebook.com/docs/whatsapp/cloud-api">WhatsApp Cloud API</a> (Meta Graph API).<br>Send messages, media, templates, Flows, and handle webhooks — sync or async.<br>Forked from <a href="https://github.com/Neurotech-HQ/heyoo">Neurotech-HQ/heyoo</a>.
   </p>
+  <a href="https://pypi.org/project/whatsapp-python/"><img src="https://img.shields.io/pypi/v/whatsapp-python.svg?style=flat-square" alt="PyPI version"></a>
+  <a href="https://pypi.org/project/whatsapp-python/"><img src="https://img.shields.io/pypi/pyversions/whatsapp-python.svg?style=flat-square" alt="Python versions"></a>
   <img src="https://img.shields.io/badge/made%20in-italy-008751.svg?style=flat-square" alt="Made in Italy">
   <a href="https://pepy.tech/project/whatsapp-python"><img src="https://static.pepy.tech/personalized-badge/whatsapp-python?period=total&units=none&left_color=grey&right_color=blue&left_text=Downloads" alt="Downloads"></a>
   <a href="https://pepy.tech/project/whatsapp-python"><img src="https://pepy.tech/badge/whatsapp-python/month" alt="Monthly Downloads"></a>
-  <a href="https://pepy.tech/project/whatsapp-python"><img src="https://pepy.tech/badge/whatsapp-python/week" alt="Weekly Downloads"></a>
 </div>
 
 ## Installation
 
-To install the library you can either use pip (latest release version):
+```bash
+pip install whatsapp-python
+```
 
-``pip install whatsapp-python``
-
-You can also install the development GitHub version (always up to date, with the latest features and bug fixes):
+Requires Python 3.10+.
 
 ```bash
-git clone https://github.com/filipporomani/whatsapp.git
-cd whatsapp
+git clone https://github.com/filipporomani/whatsapp-python.git
+cd whatsapp-python
 pip install .
 ```
 
-If you want to use a local enviroment you can also use hatch:
-  
-```bash
-git clone https://github.com/filipporomani/whatsapp.git
-cd whatsapp
-pip install hatch
-hatch shell
+Docs: [GitHub wiki](https://github.com/filipporomani/whatsapp-python/wiki).
+
+## Quick start
+
+```python
+from whatsapp import WhatsApp
+
+messenger = WhatsApp(
+    token="YOUR_ACCESS_TOKEN",
+    phone_number_id={1: "YOUR_PHONE_NUMBER_ID"},
+)
+
+messenger.create_message(
+    to="15551234567",
+    content="Hello from whatsapp-python",
+).send(sender=1)
 ```
 
-Documentation is available in the [wiki](https://github.com/filipporomani/whatsapp/wiki) here on GitHub.
+Async:
 
-### Key features:
-- Modern interface using `async` and `await`
-- Full support for Graph API error handling
-- Optimized for high-load workflows using asyncronous programming
-- Always up to date
-- All of the WhatsApp Business chat UI features supported
+```python
+import asyncio
+from whatsapp import AsyncWhatsApp
 
+async def main():
+    app = AsyncWhatsApp(
+        token="YOUR_ACCESS_TOKEN",
+        phone_number_id={1: "YOUR_PHONE_NUMBER_ID"},
+    )
+    msg = app.create_message(to="15551234567", content="Hello async")
+    print(await msg.send(sender=1))
 
-### All features
-- Event listening (incoming messages)
-- Asyncronous API calls
-- Error handling
-- Sending messages
-- Sending messages from different numbers individually
-- Marking messages as read (optional typing indicator)
-- Replying to messages
-- Reacting to messages
-- Sending medias (images, audios/voice notes, videos, links and documents)
-- Sending location and location-request prompts
-- Sending interactive buttons, lists, and CTA URL buttons
-- Sending WhatsApp Flows, catalog, product, and product-list messages
-- Sending address-request and call-permission-request messages
-- Sending template messages
-- Parsing messages and media received (including reactions)
-- Sending contacts
-- Uploading media to the Facebook cloud
-- Automatic Graph API version discovery with a safe fallback (`v27.0`)
+asyncio.run(main())
+```
 
-## Obtaining the WhatsApp API credentials
+### Key features
+- Sync and async clients (`WhatsApp` / `AsyncWhatsApp`)
+- Typed Graph API error handling
+- Built-in FastAPI webhook endpoint
+- Graph API version discovery with a safe fallback (`v27.0`)
 
-To use the WhatsApp API you need to create a Facebook Business account and a WhatsApp Business account.
+### Supported WhatsApp Cloud API features
+- Text, reply, react, mark-as-read (optional typing indicator)
+- Media: image, audio/voice, video, sticker, document, upload/download
+- Location and location-request prompts
+- Interactive buttons, lists, and CTA URL buttons
+- WhatsApp Flows, catalog, product, and product-list messages
+- Address-request and call-permission-request messages
+- Template messages and contacts
+- Multi-number sending via `phone_number_id` mapping
+- Incoming message parsing (including reactions)
 
-> [!TIP]  
-> To create an account, I recommend to follow [this video](https://youtu.be/d6lNxP2gadA).
+## Obtaining WhatsApp API credentials
+
+Create a Meta/Facebook Business account and a WhatsApp Business account, then create a system user token and phone number ID in the [Meta Developer Portal](https://developers.facebook.com/apps/).
+
+> [!TIP]
+> Setup walkthrough: [this video](https://youtu.be/d6lNxP2gadA).
 
 ## Pricing of the API
 
-Whereas using third-party providers of the WhatsApp API can result in monthly fees, using the WhatsApp API[^1] offered directly by Facebook is much cheaper, even if the billing documentation is quite difficult to understand.
+Meta bills WhatsApp Cloud API usage directly. Third-party providers can be more expensive; Meta's own pricing is documented in the [WhatsApp pricing docs](https://developers.facebook.com/docs/whatsapp/pricing).
 
-> [!CAUTION]  
-> It is now mandatory to add a credit card to the WhatsApp account (at least for me) in order to use the service. I was even charged a tiny fee for using a non-test phone number (~€1.20), so be careful when using the API! I'm not responsible for any costs you may face by using the API.
->
-> The API should be, however, free for testing purposes with the provided test phone number.
+> [!CAUTION]
+> A payment method is often required on the WhatsApp Business account. Test numbers are usually free; production numbers may incur charges. You are responsible for any costs from using the API.
 
-All the prices are available in the [**WhatsApp API docs**](https://developers.facebook.com/docs/whatsapp/pricing).
-
-> [!TIP]  
-> I recomend to use a test number, as you you can get a free one and use it for testing purposes.
+> [!TIP]
+> Prefer the free test number while developing.
 
 ## Migrating from `Neurotech-HQ/heyoo`
 
-*You can ignore this if it's your first time using the library.*
+*Skip this if it is your first time using the library.*
 
-- Any version >1.1.2 is incompatible with the original `heyoo` library! Be careful updating! Read the docs first!
-- Any version <=1.1.2 is fully compatible with the original `heyoo` library and doesn't include breaking changes.
+- Any version >1.1.2 is incompatible with the original `heyoo` library.
+- Any version ≤1.1.2 stays compatible with `heyoo`.
 
-Switching from heyoo to whatsapp-python doesn't require any change for versions up to 1.1.2: just uninstall `heyoo`, install `whatsapp-python==1.1.2` and change the import name from `heyoo` to `whatsapp`.
+For ≤1.1.2: uninstall `heyoo`, install `whatsapp-python==1.1.2`, change imports from `heyoo` to `whatsapp`.
 
-For versions GREATER THAN 1.1.2, messages have became objects, so you need to change your code to use the new methods.
+For >1.1.2, messages are objects — update call sites to the new methods.
 
-> [!NOTE]  
-> Documentation for version 1.1.2 can be found [here](https://github.com/filipporomani/whatsapp/wiki/v1.1.2).
+> [!NOTE]
+> Docs for 1.1.2: [wiki/v1.1.2](https://github.com/filipporomani/whatsapp-python/wiki/v1.1.2).
 
 ## Contributing
 
-If you are facing any issues or have any questions, please [open a new issue](https://github.com/filipporomani/whatsapp/issues/new/choose)!
+Questions or bugs? [Open an issue](https://github.com/filipporomani/whatsapp-python/issues/new/choose).
 
-*This is an open source project published under the [GNU Affero General Public License v3](LICENSE).*
+Licensed under the [GNU Affero General Public License v3](LICENSE).
 
 [^1]: https://developers.facebook.com/docs/whatsapp/cloud-api

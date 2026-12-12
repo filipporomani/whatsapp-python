@@ -56,7 +56,7 @@ async def send_template(
     try:
         sender = dict(self.l)[sender]
 
-    except:
+    except Exception:
         sender = self.phone_number_id
 
     if sender == None:
