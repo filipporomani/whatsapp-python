@@ -1,9 +1,8 @@
 import logging
-import aiohttp
 
-from ..errors import Handle
-import asyncio
-from .._http import async_session
+from .._http import async_post_json
+from .._payloads_media import build_template
+from ._helpers import messages_url
 
 _log = logging.getLogger("whatsapp")
 
@@ -34,36 +33,7 @@ async def send_template(
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> whatsapp.send_template("hello_world", "5511999999999", lang="en_US"))
     """
-    try:
-        sender = dict(self.l)[sender]
-
-    except Exception:
-        sender = self.phone_number_id
-
-    if sender == None:
-        sender = self.phone_number_id
-
-    url = f"https://graph.facebook.com/{self.LATEST}/{sender}/messages"
-    template_payload = {
-        "name": template,
-        "language": {"code": lang},
-    }
-    if components is not None:
-        template_payload["components"] = components
-    data = {
-        "messaging_product": "whatsapp",
-        "to": recipient_id,
-        "type": "template",
-        "template": template_payload,
-    }
+    url = messages_url(self, sender)
+    payload = build_template(template, recipient_id, components, lang)
     _log.info("Sending template")
-
-    async with async_session(self) as session:
-        async with session.post(url, headers=self.headers, json=data) as r:
-            if r.status == 200:
-                _log.info("Template sent")
-                return await r.json()
-            _log.info("Template not sent")
-            _log.info(f"Status code: {r.status}")
-            _log.info("Request failed (status=%s)", r.status)
-            return Handle(await r.json())
+    return await async_post_json(self, url, payload)

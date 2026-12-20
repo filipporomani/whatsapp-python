@@ -1,7 +1,8 @@
 import logging
-import requests
-from ..errors import Handle
-from .._http import sync_post, sync_get, sync_delete
+
+from .._http import sync_post_json
+from .._payloads_media import build_template
+from ._helpers import messages_url
 
 _log = logging.getLogger("whatsapp")
 
@@ -32,34 +33,7 @@ def send_template(
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> whatsapp.send_template("hello_world", "5511999999999", lang="en_US"))
     """
-    try:
-        sender = dict(self.l)[sender]
-
-    except Exception:
-        sender = self.phone_number_id
-
-    if sender == None:
-        sender = self.phone_number_id
-
-    url = f"https://graph.facebook.com/{self.LATEST}/{sender}/messages"
-    template_payload = {
-        "name": template,
-        "language": {"code": lang},
-    }
-    if components is not None:
-        template_payload["components"] = components
-    data = {
-        "messaging_product": "whatsapp",
-        "to": recipient_id,
-        "type": "template",
-        "template": template_payload,
-    }
+    url = messages_url(self, sender)
+    payload = build_template(template, recipient_id, components, lang)
     _log.info("Sending template")
-    r = sync_post(self, url, json=data)
-    if r.status_code == 200:
-        _log.info("Template sent")
-        return r.json()
-    _log.info("Template not sent")
-    _log.info(f"Status code: {r.status_code}")
-    _log.error("Request failed (status=%s)", r.status_code)
-    return Handle(r.json())
+    return sync_post_json(self, url, payload)

@@ -121,6 +121,21 @@ from .async_ext._static import (
 )
 from ._http import DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT, close_async_session
 from ._message import AsyncMessage, Message
+from .models import (  # noqa: F401
+    BusinessProfile,
+    Contact,
+    InboundMessage,
+    InteractiveReply,
+    LocationContent,
+    MediaContent,
+    ReactionContent,
+    SendResult,
+    StatusUpdate,
+    Template,
+    TextContent,
+    parse_business_profile,
+    parse_templates,
+)
 from ._webhook import MemoryDedupe
 from .constants import DEFAULT_GRAPH_API_VERSION
 from .ext._management import (

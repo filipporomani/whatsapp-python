@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from functools import cached_property
 from typing import Any, Optional
 
 from ._http import async_session, sync_post
@@ -70,6 +71,18 @@ class _MessageBase:
                 setattr(self, self.type, getattr(instance, getter)(data))
             except Exception:
                 setattr(self, self.type, None)
+
+    @cached_property
+    def parsed(self):
+        """Typed :class:`~whatsapp.models.InboundMessage` view, or ``None``."""
+        from .models import InboundMessage
+
+        if not self.data:
+            return None
+        try:
+            return InboundMessage.from_payload(self.data)
+        except Exception:
+            return None
 
     def _reply_payload(self, reply_text: str, preview_url: bool) -> dict:
         return {
