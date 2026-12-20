@@ -3,12 +3,10 @@ import time
 
 import pytest
 import requests
+from _helpers_net import FakeResp, install_fake, make_async, make_client, patch_request, resp
 
-from whatsapp import _message
 from whatsapp._message import AsyncMessage, Message
 from whatsapp.errors import InvalidParameterException
-
-from _helpers_net import FakeResp, install_fake, make_async, make_client, patch_request, resp
 
 DATA = {
     "entry": [{"changes": [{"value": {
@@ -156,3 +154,14 @@ def test_authorized_failure_not_cached(monkeypatch):
     assert c.authorized is False
     patch_request(monkeypatch, resp(200, {}))
     assert c.authorized is True
+
+
+def test_send_custom_json_does_not_mutate_callers_dict():
+    from whatsapp._payloads_media import build_custom_json
+
+    original = {"messaging_product": "whatsapp", "type": "audio"}
+    built = build_custom_json(original, "15550001111")
+    assert built["to"] == "15550001111"
+    assert "to" not in original
+    # data wins when it already has a recipient
+    assert build_custom_json({"to": "1"}, "2")["to"] == "1"

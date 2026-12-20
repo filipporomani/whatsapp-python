@@ -1,8 +1,9 @@
-from typing import Any, Dict, List
-import requests
 import logging
-from ..errors import Handle
-from .._http import sync_post, sync_get, sync_delete
+from typing import Any
+
+from .._http import sync_post_json
+from .._payloads_media import build_contacts, build_custom_json
+from ._helpers import messages_url
 
 _log = logging.getLogger("whatsapp")
 
@@ -22,37 +23,15 @@ def send_custom_json(self, data: dict, recipient_id: str = "", sender=None):
                 "type": "audio",
                 "audio": {"id": audio}}, "5511999999999")
     """
-    try:
-        sender = dict(self.l)[sender]
-
-    except Exception:
-        sender = self.phone_number_id
-
-    if sender == None:
-        sender = self.phone_number_id
-
-    url = f"https://graph.facebook.com/{self.LATEST}/{sender}/messages"
-
-    if recipient_id:
-        if "to" in data.keys():
-            _log.info("recipient_id is defined both in data and as a parameter; data wins")
-        else:
-            data["to"] = recipient_id
-
+    url = messages_url(self, sender)
+    payload = build_custom_json(data, recipient_id)
     _log.info("Sending custom json")
-    r = sync_post(self, url, json=data)
-    if r.status_code == 200:
-        _log.info("Custom json sent")
-        return r.json()
-    _log.info("Custom json not sent")
-    _log.info(f"Status code: {r.status_code}")
-    _log.error("Request failed (status=%s)", r.status_code)
-    return Handle(r.json())
+    return sync_post_json(self, url, payload)
 
 
 def send_contacts(
-    self, contacts: List[Dict[Any, Any]], recipient_id: str, sender=None
-) -> Dict[Any, Any]:
+    self, contacts: list[dict[Any, Any]], recipient_id: str, sender=None
+) -> dict[Any, Any]:
     """send_contacts
 
     Send a list of contacts to a user
@@ -80,29 +59,7 @@ def send_contacts(
 
     REFERENCE: https://developers.facebook.com/docs/whatsapp/cloud-api/reference/messages#contacts-object
     """
-    try:
-        sender = dict(self.l)[sender]
-
-    except Exception:
-        sender = self.phone_number_id
-
-    if sender == None:
-        sender = self.phone_number_id
-
-    url = f"https://graph.facebook.com/{self.LATEST}/{sender}/messages"
-
-    data = {
-        "messaging_product": "whatsapp",
-        "to": recipient_id,
-        "type": "contacts",
-        "contacts": contacts,
-    }
+    url = messages_url(self, sender)
+    payload = build_contacts(contacts, recipient_id)
     _log.info("Sending contacts")
-    r = sync_post(self, url, json=data)
-    if r.status_code == 200:
-        _log.info("Contacts sent")
-        return r.json()
-    _log.info("Contacts not sent")
-    _log.info(f"Status code: {r.status_code}")
-    _log.error("Request failed (status=%s)", r.status_code)
-    return Handle(r.json())
+    return sync_post_json(self, url, payload)

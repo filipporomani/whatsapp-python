@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Mapping, Optional, Union
+from collections.abc import Mapping
+from typing import Any
 
 
 def resolve_sender(client, sender=None) -> str:
@@ -19,7 +20,7 @@ def messages_url(client, sender=None) -> str:
     return f"https://graph.facebook.com/{client.LATEST}/{phone_id}/messages"
 
 
-def text_object(value: Union[str, Mapping[str, Any]], *, field: str = "text") -> Dict[str, Any]:
+def text_object(value: str | Mapping[str, Any], *, field: str = "text") -> dict[str, Any]:
     """Normalize string or mapping inputs into Cloud API text objects."""
     if isinstance(value, Mapping):
         if "text" in value and "type" not in value and field == "header":
@@ -33,11 +34,11 @@ def text_object(value: Union[str, Mapping[str, Any]], *, field: str = "text") ->
 
 
 def optional_header_footer(
-    interactive: Dict[str, Any],
+    interactive: dict[str, Any],
     *,
-    header: Optional[Union[str, Mapping[str, Any]]] = None,
-    footer: Optional[Union[str, Mapping[str, Any]]] = None,
-) -> Dict[str, Any]:
+    header: str | Mapping[str, Any] | None = None,
+    footer: str | Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     if header:
         interactive["header"] = text_object(header, field="header")
     if footer:

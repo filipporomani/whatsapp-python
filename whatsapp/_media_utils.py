@@ -5,7 +5,6 @@ from __future__ import annotations
 import mimetypes
 import os
 import re
-from typing import Optional
 
 from ._http import is_trusted_host
 
@@ -16,7 +15,7 @@ def guess_mime(path: str) -> str:
     return mimetypes.guess_type(path)[0] or "application/octet-stream"
 
 
-def safe_extension(mime_type: Optional[str]) -> str:
+def safe_extension(mime_type: str | None) -> str:
     """Derive a filesystem-safe extension from a (possibly remote) MIME type.
 
     ``audio/ogg; codecs=opus`` -> ``ogg``. Never returns path separators.
@@ -31,7 +30,7 @@ def safe_extension(mime_type: Optional[str]) -> str:
     return "bin"
 
 
-def target_path(file_path: Optional[str], mime_type: Optional[str]) -> str:
+def target_path(file_path: str | None, mime_type: str | None) -> str:
     return f"{file_path or 'temp'}.{safe_extension(mime_type)}"
 
 

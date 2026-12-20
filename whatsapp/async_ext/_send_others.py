@@ -1,10 +1,9 @@
-from typing import Any, Dict, List
-import aiohttp
-
-from ..errors import Handle
-import asyncio
 import logging
-from .._http import async_session
+from typing import Any
+
+from .._http import async_post_json
+from .._payloads_media import build_contacts, build_custom_json
+from ._helpers import messages_url
 
 _log = logging.getLogger("whatsapp")
 
@@ -26,39 +25,14 @@ async def send_custom_json(
                 "type": "audio",
                 "audio": {"id": audio}}, "5511999999999")
     """
-    try:
-        sender = dict(self.l)[sender]
-
-    except Exception:
-        sender = self.phone_number_id
-
-    if sender == None:
-        sender = self.phone_number_id
-
-    url = f"https://graph.facebook.com/{self.LATEST}/{sender}/messages"
-
-    if recipient_id:
-        if "to" in data.keys():
-            _log.info("recipient_id is defined both in data and as a parameter; data wins")
-        else:
-            data["to"] = recipient_id
-
+    url = messages_url(self, sender)
+    payload = build_custom_json(data, recipient_id)
     _log.info("Sending custom json")
-
-    async with async_session(self) as session:
-        async with session.post(url, headers=self.headers, json=data) as r:
-            if r.status == 200:
-                _log.info("Custom json sent")
-                return await r.json()
-            _log.info("Custom json not sent")
-            _log.info(f"Status code: {r.status}")
-            _log.info("Request failed (status=%s)", r.status)
-            return Handle(await r.json())
-
+    return await async_post_json(self, url, payload)
 
 
 async def send_contacts(
-    self, contacts: List[Dict[Any, Any]], recipient_id: str, sender=None
+    self, contacts: list[dict[Any, Any]], recipient_id: str, sender=None
 ) -> dict:
     """send_contacts
 
@@ -87,32 +61,7 @@ async def send_contacts(
 
     REFERENCE: https://developers.facebook.com/docs/whatsapp/cloud-api/reference/messages#contacts-object
     """
-    try:
-        sender = dict(self.l)[sender]
-
-    except Exception:
-        sender = self.phone_number_id
-
-    if sender == None:
-        sender = self.phone_number_id
-
-    url = f"https://graph.facebook.com/{self.LATEST}/{sender}/messages"
-
-    data = {
-        "messaging_product": "whatsapp",
-        "to": recipient_id,
-        "type": "contacts",
-        "contacts": contacts,
-    }
+    url = messages_url(self, sender)
+    payload = build_contacts(contacts, recipient_id)
     _log.info("Sending contacts")
-
-    async with async_session(self) as session:
-        async with session.post(url, headers=self.headers, json=data) as r:
-            if r.status == 200:
-                _log.info("Contacts sent")
-                return await r.json()
-            _log.info("Contacts not sent")
-            _log.info(f"Status code: {r.status}")
-            _log.info("Request failed (status=%s)", r.status)
-            return Handle(await r.json())
-
+    return await async_post_json(self, url, payload)

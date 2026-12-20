@@ -1,9 +1,8 @@
 import logging
-import aiohttp
 
-from ..errors import Handle
-import asyncio
-from .._http import async_session
+from .._http import async_post_json
+from .._payloads_media import build_location, build_media
+from ._helpers import messages_url
 
 _log = logging.getLogger("whatsapp")
 
@@ -26,39 +25,10 @@ async def send_location(
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> whatsapp.send_location("-23.564", "-46.654", "My Location", "Rua dois, 123", "5511999999999")
     """
-    try:
-        sender = dict(self.l)[sender]
-
-    except Exception:
-        sender = self.phone_number_id
-
-    if sender == None:
-        sender = self.phone_number_id
-
-    url = f"https://graph.facebook.com/{self.LATEST}/{sender}/messages"
-    data = {
-        "messaging_product": "whatsapp",
-        "to": recipient_id,
-        "type": "location",
-        "location": {
-            "latitude": lat,
-            "longitude": long,
-            "name": name,
-            "address": address,
-        },
-    }
+    url = messages_url(self, sender)
+    payload = build_location(lat, long, name, address, recipient_id)
     _log.info("Sending location")
-
-    async with async_session(self) as session:
-        async with session.post(url, headers=self.headers, json=data) as r:
-            if r.status == 200:
-                _log.info("Location sent")
-                return await r.json()
-            _log.info("Location not sent")
-            _log.info(f"Status code: {r.status}")
-            _log.info("Request failed (status=%s)", r.status)
-            return Handle(await r.json())
-
+    return await async_post_json(self, url, payload)
 
 
 async def send_image(
@@ -89,44 +59,10 @@ async def send_image(
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> whatsapp.send_image("https://i.imgur.com/Fh7XVYY.jpeg", "5511999999999")
     """
-    try:
-        sender = dict(self.l)[sender]
-
-    except Exception:
-        sender = self.phone_number_id
-
-    if sender == None:
-        sender = self.phone_number_id
-
-    url = f"https://graph.facebook.com/{self.LATEST}/{sender}/messages"
-    if link:
-        data = {
-            "messaging_product": "whatsapp",
-            "recipient_type": recipient_type,
-            "to": recipient_id,
-            "type": "image",
-            "image": {"link": image, "caption": caption},
-        }
-    else:
-        data = {
-            "messaging_product": "whatsapp",
-            "recipient_type": recipient_type,
-            "to": recipient_id,
-            "type": "image",
-            "image": {"id": image, "caption": caption},
-        }
+    url = messages_url(self, sender)
+    payload = build_media("image", image, link, caption, recipient_id=recipient_id, recipient_type=recipient_type)
     _log.info("Sending image")
-
-    async with async_session(self) as session:
-        async with session.post(url, headers=self.headers, json=data) as r:
-            if r.status == 200:
-                _log.info("Image sent")
-                return await r.json()
-            _log.info("Image not sent")
-            _log.info(f"Status code: {r.status}")
-            _log.info("Request failed (status=%s)", r.status)
-            return Handle(await r.json())
-
+    return await async_post_json(self, url, payload)
 
 
 async def send_sticker(
@@ -155,44 +91,10 @@ async def send_sticker(
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> whatsapp.send_sticker("170511049062862", "5511999999999", link=False)
     """
-    try:
-        sender = dict(self.l)[sender]
-
-    except Exception:
-        sender = self.phone_number_id
-
-    if sender == None:
-        sender = self.phone_number_id
-
-    url = f"https://graph.facebook.com/{self.LATEST}/{sender}/messages"
-    if link:
-        data = {
-            "messaging_product": "whatsapp",
-            "recipient_type": recipient_type,
-            "to": recipient_id,
-            "type": "sticker",
-            "sticker": {"link": sticker},
-        }
-    else:
-        data = {
-            "messaging_product": "whatsapp",
-            "recipient_type": recipient_type,
-            "to": recipient_id,
-            "type": "sticker",
-            "sticker": {"id": sticker},
-        }
+    url = messages_url(self, sender)
+    payload = build_media("sticker", sticker, link, recipient_id=recipient_id, recipient_type=recipient_type)
     _log.info("Sending sticker")
-
-    async with async_session(self) as session:
-        async with session.post(url, headers=self.headers, json=data) as r:
-            if r.status == 200:
-                _log.info("Sticker sent")
-                return await r.json()
-            _log.info("Sticker not sent")
-            _log.info(f"Status code: {r.status}")
-            _log.info("Request failed (status=%s)", r.status)
-            return Handle(await r.json())
-
+    return await async_post_json(self, url, payload)
 
 
 async def send_audio(
@@ -217,37 +119,10 @@ async def send_audio(
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> whatsapp.send_audio("https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3", "5511999999999")
     """
-    try:
-        sender = dict(self.l)[sender]
-
-    except Exception:
-        sender = self.phone_number_id
-
-    if sender == None:
-        sender = self.phone_number_id
-
-    url = f"https://graph.facebook.com/{self.LATEST}/{sender}/messages"
-    audio_payload = {"link": audio} if link else {"id": audio}
-    if voice:
-        audio_payload["voice"] = True
-    data = {
-        "messaging_product": "whatsapp",
-        "to": recipient_id,
-        "type": "audio",
-        "audio": audio_payload,
-    }
+    url = messages_url(self, sender)
+    payload = build_media("audio", audio, link, voice=voice, recipient_id=recipient_id)
     _log.info("Sending audio")
-
-    async with async_session(self) as session:
-        async with session.post(url, headers=self.headers, json=data) as r:
-            if r.status == 200:
-                _log.info("Audio sent")
-                return await r.json()
-            _log.info("Audio not sent")
-            _log.info(f"Status code: {r.status}")
-            _log.info("Request failed (status=%s)", r.status)
-            return Handle(await r.json())
-
+    return await async_post_json(self, url, payload)
 
 
 async def send_video(
@@ -273,42 +148,10 @@ async def send_video(
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> whatsapp.send_video("https://www.youtube.com/watch?v=dQw4w9WgXcQ", "5511999999999")
     """
-    try:
-        sender = dict(self.l)[sender]
-
-    except Exception:
-        sender = self.phone_number_id
-
-    if sender == None:
-        sender = self.phone_number_id
-
-    url = f"https://graph.facebook.com/{self.LATEST}/{sender}/messages"
-    if link:
-        data = {
-            "messaging_product": "whatsapp",
-            "to": recipient_id,
-            "type": "video",
-            "video": {"link": video, "caption": caption},
-        }
-    else:
-        data = {
-            "messaging_product": "whatsapp",
-            "to": recipient_id,
-            "type": "video",
-            "video": {"id": video, "caption": caption},
-        }
+    url = messages_url(self, sender)
+    payload = build_media("video", video, link, caption, recipient_id=recipient_id)
     _log.info("Sending video")
-
-    async with async_session(self) as session:
-        async with session.post(url, headers=self.headers, json=data) as r:
-            if r.status == 200:
-                _log.info("Video sent")
-                return await r.json()
-            _log.info("Video not sent")
-            _log.info(f"Status code: {r.status}")
-            _log.info("Request failed (status=%s)", r.status)
-            return Handle(await r.json())
-
+    return await async_post_json(self, url, payload)
 
 
 async def send_document(
@@ -318,7 +161,7 @@ async def send_document(
     caption: str = "",
     link: bool = True,
     sender=None,
-    filename: str = None,
+    filename: str | None = None,
 ) -> dict:
     """
     Sends a document message to a WhatsApp user
@@ -336,37 +179,7 @@ async def send_document(
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> whatsapp.send_document("https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", "5511999999999")
     """
-    try:
-        sender = dict(self.l)[sender]
-
-    except Exception:
-        sender = self.phone_number_id
-
-    if sender == None:
-        sender = self.phone_number_id
-
-    url = f"https://graph.facebook.com/{self.LATEST}/{sender}/messages"
-    document_payload = {"link": document} if link else {"id": document}
-    if caption:
-        document_payload["caption"] = caption
-    if filename:
-        document_payload["filename"] = filename
-    data = {
-        "messaging_product": "whatsapp",
-        "to": recipient_id,
-        "type": "document",
-        "document": document_payload,
-    }
-
+    url = messages_url(self, sender)
+    payload = build_media("document", document, link, caption or None, filename, recipient_id=recipient_id)
     _log.info("Sending document")
-
-    async with async_session(self) as session:
-        async with session.post(url, headers=self.headers, json=data) as r:
-            if r.status == 200:
-                _log.info("Document sent")
-                return await r.json()
-            _log.info("Document not sent")
-            _log.info(f"Status code: {r.status}")
-            _log.info("Request failed (status=%s)", r.status)
-            return Handle(await r.json())
-
+    return await async_post_json(self, url, payload)

@@ -59,6 +59,7 @@ Changelog = "https://github.com/filipporomani/whatsapp-python/releases"
 server = ["fastapi", "uvicorn"]
 dotenv = ["python-dotenv"]
 test = ["pytest>=8.0", "httpx", "fastapi", "uvicorn"]
+lint = ["ruff", "mypy", "types-requests"]
 all = ["fastapi", "uvicorn", "python-dotenv"]
 
 [tool.hatch.version]
@@ -72,3 +73,45 @@ packages = ["whatsapp"]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+ignore = []
+
+[tool.ruff.lint.per-file-ignores]
+"whatsapp/__init__.py" = ["F401", "E402"]
+"whatsapp/async_ext/_static.py" = ["F401", "F403"]
+"tests/*" = ["B011", "B017"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+check_untyped_defs = false
+warn_unused_ignores = true
+files = ["whatsapp"]
+
+# Module-level functions taking ``self`` are bound onto classes on purpose; they stay untyped.
+[[tool.mypy.overrides]]
+module = ["whatsapp.ext._static", "whatsapp.async_ext._static"]
+ignore_errors = true
+
+# The async client re-binds sync methods with coroutine variants (public API).
+[[tool.mypy.overrides]]
+module = ["whatsapp"]
+disable_error_code = ["assignment", "override"]
+
+# Methods return a ``Handle`` (sync/async dispatch wrapper) by design; keep public API as is.
+[[tool.mypy.overrides]]
+module = [
+    "whatsapp._message",
+    "whatsapp.ext._message",
+    "whatsapp.ext._management",
+    "whatsapp.ext._media",
+    "whatsapp.async_ext._management",
+    "whatsapp.async_ext._media",
+]
+disable_error_code = ["return-value", "return"]

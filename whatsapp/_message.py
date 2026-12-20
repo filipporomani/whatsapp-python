@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional
+from functools import cached_property
+from typing import Any
 
 from ._http import async_session, sync_post
 from .errors import Handle
@@ -25,8 +26,8 @@ _MEDIA_TYPES = {
 class _MessageBase:
     def __init__(
         self,
-        id: Optional[str] = None,
-        data: Optional[dict] = None,
+        id: str | None = None,
+        data: dict | None = None,
         instance: Any = None,
         content: str = "",
         to: str = "",
@@ -70,6 +71,18 @@ class _MessageBase:
                 setattr(self, self.type, getattr(instance, getter)(data))
             except Exception:
                 setattr(self, self.type, None)
+
+    @cached_property
+    def parsed(self):
+        """Typed :class:`~whatsapp.models.InboundMessage` view, or ``None``."""
+        from .models import InboundMessage
+
+        if not self.data:
+            return None
+        try:
+            return InboundMessage.from_payload(self.data)
+        except Exception:
+            return None
 
     def _reply_payload(self, reply_text: str, preview_url: bool) -> dict:
         return {

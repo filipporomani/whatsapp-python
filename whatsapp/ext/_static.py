@@ -1,8 +1,8 @@
-from typing import Any, Dict, Union
+from typing import Any
 
 
 @staticmethod
-def is_message(data: Dict[Any, Any]) -> bool:
+def is_message(data: dict[Any, Any]) -> bool:
     """is_message checks if the data received from the webhook is a message.
 
     Args:
@@ -19,7 +19,7 @@ def is_message(data: Dict[Any, Any]) -> bool:
 
 
 @staticmethod
-def get_mobile(data: Dict[Any, Any]) -> Union[str, None]:
+def get_mobile(data: dict[Any, Any]) -> str | None:
     """
     Extracts the mobile number of the sender from the data received from the webhook.
 
@@ -39,7 +39,7 @@ def get_mobile(data: Dict[Any, Any]) -> Union[str, None]:
 
 
 @staticmethod
-def get_name(data: Dict[Any, Any]) -> Union[str, None]:
+def get_name(data: dict[Any, Any]) -> str | None:
     """
     Extracts the name of the sender from the data received from the webhook.
 
@@ -58,7 +58,7 @@ def get_name(data: Dict[Any, Any]) -> Union[str, None]:
 
 
 @staticmethod
-def get_message(data: Dict[Any, Any]) -> Union[str, None]:
+def get_message(data: dict[Any, Any]) -> str | None:
     """
     Extracts the text message of the sender from the data received from the webhook.
 
@@ -77,7 +77,7 @@ def get_message(data: Dict[Any, Any]) -> Union[str, None]:
 
 
 @staticmethod
-def get_message_id(data: Dict[Any, Any]) -> Union[str, None]:
+def get_message_id(data: dict[Any, Any]) -> str | None:
     """
     Extracts the message id of the sender from the data received from the webhook.
 
@@ -96,7 +96,7 @@ def get_message_id(data: Dict[Any, Any]) -> Union[str, None]:
 
 
 @staticmethod
-def get_message_timestamp(data: Dict[Any, Any]) -> Union[str, None]:
+def get_message_timestamp(data: dict[Any, Any]) -> str | None:
     """ "
     Extracts the timestamp of the message from the data received from the webhook.
 
@@ -115,7 +115,7 @@ def get_message_timestamp(data: Dict[Any, Any]) -> Union[str, None]:
 
 
 @staticmethod
-def get_interactive_response(data: Dict[Any, Any]) -> Union[Dict, None]:
+def get_interactive_response(data: dict[Any, Any]) -> dict | None:
     """
         Extracts the response of the interactive message from the data received from the webhook.
 
@@ -139,7 +139,7 @@ def get_interactive_response(data: Dict[Any, Any]) -> Union[Dict, None]:
 
 
 @staticmethod
-def get_location(data: Dict[Any, Any]) -> Union[Dict, None]:
+def get_location(data: dict[Any, Any]) -> dict | None:
     """
     Extracts the location of the sender from the data received from the webhook.
 
@@ -161,7 +161,7 @@ def get_location(data: Dict[Any, Any]) -> Union[Dict, None]:
 
 
 @staticmethod
-def get_image(data: Dict[Any, Any]) -> Union[Dict, None]:
+def get_image(data: dict[Any, Any]) -> dict | None:
     """ "
     Extracts the image of the sender from the data received from the webhook.
 
@@ -182,7 +182,7 @@ def get_image(data: Dict[Any, Any]) -> Union[Dict, None]:
 
 
 @staticmethod
-def get_sticker(data: Dict[Any, Any]) -> Union[Dict, None]:
+def get_sticker(data: dict[Any, Any]) -> dict | None:
     """ "
     Extracts the sticker of the sender from the data received from the webhook.
 
@@ -203,7 +203,7 @@ def get_sticker(data: Dict[Any, Any]) -> Union[Dict, None]:
 
 
 @staticmethod
-def get_document(data: Dict[Any, Any]) -> Union[Dict, None]:
+def get_document(data: dict[Any, Any]) -> dict | None:
     """ "
     Extracts the document of the sender from the data received from the webhook.
 
@@ -224,7 +224,7 @@ def get_document(data: Dict[Any, Any]) -> Union[Dict, None]:
 
 
 @staticmethod
-def get_audio(data: Dict[Any, Any]) -> Union[Dict, None]:
+def get_audio(data: dict[Any, Any]) -> dict | None:
     """
     Extracts the audio of the sender from the data received from the webhook.
 
@@ -246,7 +246,7 @@ def get_audio(data: Dict[Any, Any]) -> Union[Dict, None]:
 
 
 @staticmethod
-def get_video(data: Dict[Any, Any]) -> Union[Dict, None]:
+def get_video(data: dict[Any, Any]) -> dict | None:
     """
     Extracts the video of the sender from the data received from the webhook.
 
@@ -268,7 +268,7 @@ def get_video(data: Dict[Any, Any]) -> Union[Dict, None]:
 
 
 @staticmethod
-def get_message_type(data: Dict[Any, Any]) -> Union[str, None]:
+def get_message_type(data: dict[Any, Any]) -> str | None:
     """
     Gets the type of the message sent by the sender from the data received from the webhook.
 
@@ -290,7 +290,7 @@ def get_message_type(data: Dict[Any, Any]) -> Union[str, None]:
 
 
 @staticmethod
-def get_delivery(data: Dict[Any, Any]) -> Union[Dict, None]:
+def get_delivery(data: dict[Any, Any]) -> dict | None:
     """
     Extracts the delivery status of the message from the data received from the webhook.
     Args:
@@ -305,7 +305,7 @@ def get_delivery(data: Dict[Any, Any]) -> Union[Dict, None]:
 
 
 @staticmethod
-def changed_field(data: Dict[Any, Any]) -> Union[str, None]:
+def changed_field(data: dict[Any, Any]) -> str | None:
     """
     Helper function to check if the field changed in the data received from the webhook.
 
@@ -327,7 +327,7 @@ def changed_field(data: Dict[Any, Any]) -> Union[str, None]:
 
 
 @staticmethod
-def get_author(data: Dict[Any, Any]) -> Union[str, None]:
+def get_author(data: dict[Any, Any]) -> str | None:
     try:
         return data["entry"][0]["changes"][0]["value"]["messages"][0]["from"]
     except Exception:
@@ -335,7 +335,7 @@ def get_author(data: Dict[Any, Any]) -> Union[str, None]:
 
 
 @staticmethod
-def get_reaction(data: Dict[Any, Any]) -> Union[Dict, None]:
+def get_reaction(data: dict[Any, Any]) -> dict | None:
     """
     Extracts a reaction payload from an inbound messages webhook.
 

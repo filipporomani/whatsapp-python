@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Iterable
 from html.parser import HTMLParser
-from typing import Iterable, Optional
 
 import requests
 
@@ -47,8 +47,8 @@ class _TableRowParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.rows: list[list[str]] = []
-        self._row: Optional[list[str]] = None
-        self._cell: Optional[list[str]] = None
+        self._row: list[str] | None = None
+        self._cell: list[str] | None = None
 
     def _close_cell(self) -> None:
         if self._cell is not None and self._row is not None:
@@ -86,7 +86,7 @@ class _TableRowParser(HTMLParser):
         self._close_row()
 
 
-def _extract_latest_from_tables(html: str) -> Optional[str]:
+def _extract_latest_from_tables(html: str) -> str | None:
     parser = _TableRowParser()
     parser.feed(html)
     parser.close()
@@ -106,7 +106,7 @@ def _extract_versions(text: str) -> list[str]:
     return sorted(set(_VERSION_RE.findall(text)), key=_version_sort_key, reverse=True)
 
 
-def _fetch_latest_from_url(url: str, timeout: float) -> Optional[str]:
+def _fetch_latest_from_url(url: str, timeout: float) -> str | None:
     response = requests.get(
         url,
         timeout=timeout,
@@ -124,7 +124,7 @@ def resolve_graph_api_version(
     version: str = "latest",
     *,
     timeout: float = 10.0,
-    urls: Optional[Iterable[str]] = None,
+    urls: Iterable[str] | None = None,
 ) -> str:
     """
     Resolve the Graph API version to use for Cloud API requests.
