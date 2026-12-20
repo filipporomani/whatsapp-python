@@ -109,6 +109,23 @@ wa = WhatsApp(
 - `verify_token` must be non-empty. The handshake compares it in constant time; an empty token never verifies and returns `403`.
 - Errors in your handlers return a generic `500 Internal error`; details are only logged.
 
+## Deduplication with several workers
+
+`dedupe=True` keeps seen message ids in memory, so with several worker processes the same message can be handled twice. Share the state through Redis (install with `pip install "whatsapp-python[redis]"`):
+
+```python
+import redis
+from whatsapp import WhatsApp
+from whatsapp.dedupe import RedisDedupe
+
+wa = WhatsApp(..., dedupe_store=RedisDedupe(redis.Redis.from_url("redis://localhost:6379/0"), ttl=86400))
+```
+
+- Keys are stored with `SET NX EX`, prefixed by `whatsapp:dedupe:` (configurable with `prefix=`).
+- Use `AsyncRedisDedupe` with a `redis.asyncio` client in async apps.
+- Fail-open: if Redis is unreachable a warning is logged and the message is processed.
+- If your handler raises, the key is discarded so Meta's retry is processed.
+
 ## Handlers and decorators
 
 Register handlers with decorators. Each one can be sync or async.

@@ -50,3 +50,9 @@ Always write a clear log message for your commits. One-line messages are fine fo
   * This is an open source software. Keep in mind to make your code readable to others. It's sort of like driving a car: perhaps you love doing donuts when you're alone, but with passengers the goal is to make the ride as smooth as possible.
 
 There isn't any other particular guideline, feel free to contribute!
+
+## Releasing
+
+Publishing is triggered by creating a GitHub Release. The `Upload Python Package` workflow first runs ruff, mypy and pytest (`test` job), then builds and uploads (`deployment`), then installs the released version from PyPI in a clean virtualenv and checks that it imports and exposes the webhook routes (`verify`).
+
+The upload currently uses the `PYPI_API_TOKEN` secret. PyPI "Trusted Publishers" (OIDC) avoid long-lived tokens: add this repository, the workflow `python-publish.yml` and the `publish` environment as a trusted publisher in the PyPI project settings, then replace the `user`/`password` inputs of `pypa/gh-action-pypi-publish` with `permissions: id-token: write` on the `deployment` job.
