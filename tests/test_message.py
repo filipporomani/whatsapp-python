@@ -165,3 +165,17 @@ def test_send_custom_json_does_not_mutate_callers_dict():
     assert "to" not in original
     # data wins when it already has a recipient
     assert build_custom_json({"to": "1"}, "2")["to"] == "1"
+
+
+def test_addressing_helper():
+    import pytest
+
+    from whatsapp._payloads_common import addressing
+
+    assert addressing("15550001111") == {"to": "15550001111", "recipient_type": "individual"}
+    assert addressing("", "US.123") == {"recipient": "US.123", "recipient_type": "individual"}
+    # `to` wins when both are given (as in Meta's docs)
+    assert "recipient" not in addressing("1", "US.123")
+    assert addressing("group-id", recipient_type="group")["recipient_type"] == "group"
+    with pytest.raises(ValueError):
+        addressing("", None)
