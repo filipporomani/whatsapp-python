@@ -46,15 +46,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dynamic = ["version"]
-dependencies = [
-    "fastapi",
-    "uvicorn",
-    "requests",
-    "requests_toolbelt",
-    "aiohttp",
-    "python-dotenv",
-    "beautifulsoup4",
-]
+dependencies = ["requests", "aiohttp"]
 
 [project.urls]
 Homepage = "https://github.com/filipporomani/whatsapp-python"
@@ -64,7 +56,10 @@ Issues = "https://github.com/filipporomani/whatsapp-python/issues"
 Changelog = "https://github.com/filipporomani/whatsapp-python/releases"
 
 [project.optional-dependencies]
-test = ["pytest>=8.0", "httpx"]
+server = ["fastapi", "uvicorn"]
+dotenv = ["python-dotenv"]
+test = ["pytest>=8.0", "httpx", "fastapi", "uvicorn"]
+all = ["fastapi", "uvicorn", "python-dotenv"]
 
 [tool.hatch.version]
 path = "whatsapp/constants.py"

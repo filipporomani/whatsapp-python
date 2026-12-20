@@ -2,10 +2,17 @@
 
 ## Supported Versions
 
-| Version | Supported          |
-| ------- | ------------------ |
-| >=3.3.96 | :white_check_mark: |
-| <3.3.96  | :x:                |
+| Version | Supported                |
+| ------- | ------------------------ |
+| 5.x     | :white_check_mark:       |
+| 4.x     | :warning: security fixes only |
+| <4      | :x:                      |
+
+## Webhook hardening
+
+- Set `app_secret` so the `X-Hub-Signature-256` header of incoming webhooks is verified.
+- Set a non-empty `verify_token` for the webhook verification handshake.
+- Keep the access token out of logs, error reports and version control.
 
 ## Reporting a Vulnerability
 

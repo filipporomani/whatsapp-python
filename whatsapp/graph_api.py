@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import logging
 import re
+from html.parser import HTMLParser
 from typing import Iterable, Optional
 
 import requests
-from bs4 import BeautifulSoup
 
 from .constants import DEFAULT_GRAPH_API_VERSION
 
@@ -18,6 +18,8 @@ CHANGELOG_URLS: tuple[str, ...] = (
 
 _VERSION_RE = re.compile(r"v\d+\.\d+")
 _LATEST_LABEL = "the latest graph api version is"
+
+logger = logging.getLogger("whatsapp")
 
 
 def normalize_graph_api_version(version: str) -> str:
@@ -39,21 +41,64 @@ def _version_sort_key(version: str) -> tuple[int, int]:
     return int(major), int(minor)
 
 
-def _extract_latest_from_tables(soup: BeautifulSoup) -> Optional[str]:
-    for table in soup.find_all("table"):
-        for row in table.find_all("tr"):
-            cells = [
-                "".join(cell.stripped_strings).strip()
-                for cell in row.find_all(["td", "th"])
-            ]
-            if not cells:
-                continue
-            joined = " ".join(cells).lower()
-            if _LATEST_LABEL in joined:
-                for cell in cells:
-                    match = _VERSION_RE.search(cell)
-                    if match:
-                        return match.group(0)
+class _TableRowParser(HTMLParser):
+    """Collect table rows as lists of cell text."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.rows: list[list[str]] = []
+        self._row: Optional[list[str]] = None
+        self._cell: Optional[list[str]] = None
+
+    def _close_cell(self) -> None:
+        if self._cell is not None and self._row is not None:
+            self._row.append("".join(self._cell).strip())
+        self._cell = None
+
+    def _close_row(self) -> None:
+        self._close_cell()
+        if self._row is not None:
+            self.rows.append(self._row)
+        self._row = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "tr":
+            self._close_row()
+            self._row = []
+        elif tag in ("td", "th"):
+            self._close_cell()
+            if self._row is None:
+                self._row = []
+            self._cell = []
+
+    def handle_endtag(self, tag):
+        if tag == "tr":
+            self._close_row()
+        elif tag in ("td", "th"):
+            self._close_cell()
+
+    def handle_data(self, data):
+        if self._cell is not None:
+            self._cell.append(data)
+
+    def close(self) -> None:
+        super().close()
+        self._close_row()
+
+
+def _extract_latest_from_tables(html: str) -> Optional[str]:
+    parser = _TableRowParser()
+    parser.feed(html)
+    parser.close()
+    for cells in parser.rows:
+        if not cells:
+            continue
+        joined = " ".join(cells).lower()
+        if _LATEST_LABEL in joined:
+            for cell in cells:
+                match = _VERSION_RE.search(cell)
+                if match:
+                    return match.group(0)
     return None
 
 
@@ -68,8 +113,7 @@ def _fetch_latest_from_url(url: str, timeout: float) -> Optional[str]:
         headers={"User-Agent": "whatsapp-python/graph-api-version-check"},
     )
     response.raise_for_status()
-    soup = BeautifulSoup(response.text, "html.parser")
-    labeled = _extract_latest_from_tables(soup)
+    labeled = _extract_latest_from_tables(response.text)
     if labeled:
         return labeled
     versions = _extract_versions(response.text)
@@ -104,7 +148,7 @@ def resolve_graph_api_version(
         errors.append(f"{url}: no version found")
 
     if errors:
-        logging.warning(
+        logger.warning(
             "Unable to discover the latest Graph API version (%s); "
             "falling back to %s",
             "; ".join(errors),
