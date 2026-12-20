@@ -57,7 +57,7 @@ def _save_media(kind: str, msg, media: dict | None) -> None:
     # download_media only sends the token to Meta-owned hosts; the file
     # extension is derived from the MIME type.
     path = messenger.download_media(url, media["mime_type"])
-    logging.info("%s sent %s -> %s", msg.sender, kind, path)
+    logging.info("Received %s, saved to %s", kind, path)
 
 
 @messenger.on_image
