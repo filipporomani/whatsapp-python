@@ -39,21 +39,18 @@ async def send_custom_json(
 
     if recipient_id:
         if "to" in data.keys():
-            data_recipient_id = data["to"]
-            _log.info(
-                f"Recipient Id is defined in data ({data_recipient_id}) and recipient_id parameter ({recipient_id})"
-            )
+            _log.info("recipient_id is defined both in data and as a parameter; data wins")
         else:
             data["to"] = recipient_id
 
-    _log.info(f"Sending custom json to {recipient_id}")
+    _log.info("Sending custom json")
 
     async with async_session(self) as session:
         async with session.post(url, headers=self.headers, json=data) as r:
             if r.status == 200:
-                _log.info(f"Custom json sent to {recipient_id}")
+                _log.info("Custom json sent")
                 return await r.json()
-            _log.info(f"Custom json not sent to {recipient_id}")
+            _log.info("Custom json not sent")
             _log.info(f"Status code: {r.status}")
             _log.info("Request failed (status=%s)", r.status)
             return Handle(await r.json())
@@ -107,14 +104,14 @@ async def send_contacts(
         "type": "contacts",
         "contacts": contacts,
     }
-    _log.info(f"Sending contacts to {recipient_id}")
+    _log.info("Sending contacts")
 
     async with async_session(self) as session:
         async with session.post(url, headers=self.headers, json=data) as r:
             if r.status == 200:
-                _log.info(f"Contacts sent to {recipient_id}")
+                _log.info("Contacts sent")
                 return await r.json()
-            _log.info(f"Contacts not sent to {recipient_id}")
+            _log.info("Contacts not sent")
             _log.info(f"Status code: {r.status}")
             _log.info("Request failed (status=%s)", r.status)
             return Handle(await r.json())

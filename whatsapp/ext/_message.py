@@ -54,12 +54,12 @@ def send_template(
         "type": "template",
         "template": template_payload,
     }
-    _log.info(f"Sending template to {recipient_id}")
+    _log.info("Sending template")
     r = sync_post(self, url, json=data)
     if r.status_code == 200:
-        _log.info(f"Template sent to {recipient_id}")
+        _log.info("Template sent")
         return r.json()
-    _log.info(f"Template not sent to {recipient_id}")
+    _log.info("Template not sent")
     _log.info(f"Status code: {r.status_code}")
     _log.error("Request failed (status=%s)", r.status_code)
     return Handle(r.json())

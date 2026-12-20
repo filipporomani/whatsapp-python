@@ -47,14 +47,14 @@ async def send_location(
             "address": address,
         },
     }
-    _log.info(f"Sending location to {recipient_id}")
+    _log.info("Sending location")
 
     async with async_session(self) as session:
         async with session.post(url, headers=self.headers, json=data) as r:
             if r.status == 200:
-                _log.info(f"Location sent to {recipient_id}")
+                _log.info("Location sent")
                 return await r.json()
-            _log.info(f"Location not sent to {recipient_id}")
+            _log.info("Location not sent")
             _log.info(f"Status code: {r.status}")
             _log.info("Request failed (status=%s)", r.status)
             return Handle(await r.json())
@@ -115,14 +115,14 @@ async def send_image(
             "type": "image",
             "image": {"id": image, "caption": caption},
         }
-    _log.info(f"Sending image to {recipient_id}")
+    _log.info("Sending image")
 
     async with async_session(self) as session:
         async with session.post(url, headers=self.headers, json=data) as r:
             if r.status == 200:
-                _log.info(f"Image sent to {recipient_id}")
+                _log.info("Image sent")
                 return await r.json()
-            _log.info(f"Image not sent to {recipient_id}")
+            _log.info("Image not sent")
             _log.info(f"Status code: {r.status}")
             _log.info("Request failed (status=%s)", r.status)
             return Handle(await r.json())
@@ -181,14 +181,14 @@ async def send_sticker(
             "type": "sticker",
             "sticker": {"id": sticker},
         }
-    _log.info(f"Sending sticker to {recipient_id}")
+    _log.info("Sending sticker")
 
     async with async_session(self) as session:
         async with session.post(url, headers=self.headers, json=data) as r:
             if r.status == 200:
-                _log.info(f"Sticker sent to {recipient_id}")
+                _log.info("Sticker sent")
                 return await r.json()
-            _log.info(f"Sticker not sent to {recipient_id}")
+            _log.info("Sticker not sent")
             _log.info(f"Status code: {r.status}")
             _log.info("Request failed (status=%s)", r.status)
             return Handle(await r.json())
@@ -236,14 +236,14 @@ async def send_audio(
         "type": "audio",
         "audio": audio_payload,
     }
-    _log.info(f"Sending audio to {recipient_id}")
+    _log.info("Sending audio")
 
     async with async_session(self) as session:
         async with session.post(url, headers=self.headers, json=data) as r:
             if r.status == 200:
-                _log.info(f"Audio sent to {recipient_id}")
+                _log.info("Audio sent")
                 return await r.json()
-            _log.info(f"Audio not sent to {recipient_id}")
+            _log.info("Audio not sent")
             _log.info(f"Status code: {r.status}")
             _log.info("Request failed (status=%s)", r.status)
             return Handle(await r.json())
@@ -297,14 +297,14 @@ async def send_video(
             "type": "video",
             "video": {"id": video, "caption": caption},
         }
-    _log.info(f"Sending video to {recipient_id}")
+    _log.info("Sending video")
 
     async with async_session(self) as session:
         async with session.post(url, headers=self.headers, json=data) as r:
             if r.status == 200:
-                _log.info(f"Video sent to {recipient_id}")
+                _log.info("Video sent")
                 return await r.json()
-            _log.info(f"Video not sent to {recipient_id}")
+            _log.info("Video not sent")
             _log.info(f"Status code: {r.status}")
             _log.info("Request failed (status=%s)", r.status)
             return Handle(await r.json())
@@ -358,14 +358,14 @@ async def send_document(
         "document": document_payload,
     }
 
-    _log.info(f"Sending document to {recipient_id}")
+    _log.info("Sending document")
 
     async with async_session(self) as session:
         async with session.post(url, headers=self.headers, json=data) as r:
             if r.status == 200:
-                _log.info(f"Document sent to {recipient_id}")
+                _log.info("Document sent")
                 return await r.json()
-            _log.info(f"Document not sent to {recipient_id}")
+            _log.info("Document not sent")
             _log.info(f"Status code: {r.status}")
             _log.info("Request failed (status=%s)", r.status)
             return Handle(await r.json())

@@ -56,14 +56,14 @@ async def send_template(
         "type": "template",
         "template": template_payload,
     }
-    _log.info(f"Sending template to {recipient_id}")
+    _log.info("Sending template")
 
     async with async_session(self) as session:
         async with session.post(url, headers=self.headers, json=data) as r:
             if r.status == 200:
-                _log.info(f"Template sent to {recipient_id}")
+                _log.info("Template sent")
                 return await r.json()
-            _log.info(f"Template not sent to {recipient_id}")
+            _log.info("Template not sent")
             _log.info(f"Status code: {r.status}")
             _log.info("Request failed (status=%s)", r.status)
             return Handle(await r.json())

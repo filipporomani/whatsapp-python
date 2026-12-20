@@ -57,12 +57,12 @@ def send_button(
         "type": "interactive",
         "interactive": self.create_button(button),
     }
-    _log.info(f"Sending buttons to {recipient_id}")
+    _log.info("Sending buttons")
     r = sync_post(self, url, json=data)
     if r.status_code == 200:
-        _log.info(f"Buttons sent to {recipient_id}")
+        _log.info("Buttons sent")
         return r.json()
-    _log.info(f"Buttons not sent to {recipient_id}")
+    _log.info("Buttons not sent")
     _log.info(f"Status code: {r.status_code}")
     _log.info("Request failed (status=%s)", r.status_code)
     return Handle(r.json())
@@ -103,9 +103,9 @@ def send_reply_button(
     }
     r = sync_post(self, url, json=data)
     if r.status_code == 200:
-        _log.info(f"Reply buttons sent to {recipient_id}")
+        _log.info("Reply buttons sent")
         return r.json()
-    _log.info(f"Reply buttons not sent to {recipient_id}")
+    _log.info("Reply buttons not sent")
     _log.info(f"Status code: {r.status_code}")
     _log.info("Request failed (status=%s)", r.status_code)
     return Handle(r.json())
@@ -155,12 +155,12 @@ def send_cta_url(
         "type": "interactive",
         "interactive": interactive,
     }
-    _log.info(f"Sending CTA URL to {recipient_id}")
+    _log.info("Sending CTA URL")
     r = sync_post(self, endpoint, json=data)
     if r.status_code == 200:
-        _log.info(f"CTA URL sent to {recipient_id}")
+        _log.info("CTA URL sent")
         return r.json()
-    _log.info(f"CTA URL not sent to {recipient_id}")
+    _log.info("CTA URL not sent")
     _log.info(f"Status code: {r.status_code}")
     _log.info("Request failed (status=%s)", r.status_code)
     return Handle(r.json())
@@ -194,12 +194,12 @@ def send_location_request(
             "action": {"name": "send_location"},
         },
     }
-    _log.info(f"Sending location request to {recipient_id}")
+    _log.info("Sending location request")
     r = sync_post(self, endpoint, json=data)
     if r.status_code == 200:
-        _log.info(f"Location request sent to {recipient_id}")
+        _log.info("Location request sent")
         return r.json()
-    _log.info(f"Location request not sent to {recipient_id}")
+    _log.info("Location request not sent")
     _log.info(f"Status code: {r.status_code}")
     _log.info("Request failed (status=%s)", r.status_code)
     return Handle(r.json())

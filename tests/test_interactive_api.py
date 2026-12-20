@@ -1,6 +1,7 @@
 from unittest.mock import Mock, patch
 
 import pytest
+import requests
 
 from whatsapp import WhatsApp
 from whatsapp.errors import InvalidParameterException
@@ -49,7 +50,7 @@ def test_send_flow_payload_and_validation():
     with pytest.raises(ValueError, match="exactly one"):
         app.send_flow("body", "15550001111", "Open", sender=1)
 
-    with patch("whatsapp.ext._interactive.requests.post", return_value=response) as post:
+    with patch.object(requests.Session, "request", return_value=response) as post:
         app.send_flow(
             "Book a slot",
             "15550001111",
@@ -72,7 +73,7 @@ def test_commerce_and_address_and_call_permission_payloads():
     response = Mock(status_code=200)
     response.json.return_value = {"messages": [{"id": "wamid.x"}]}
 
-    with patch("whatsapp.ext._interactive.requests.post", return_value=response) as post:
+    with patch.object(requests.Session, "request", return_value=response) as post:
         app.send_catalog_message(
             "Browse",
             "15550001111",
@@ -134,6 +135,6 @@ def test_message_send_raises_typed_errors():
     msg = app.create_message(to="15550001111", content="hi")
     response = Mock(status_code=400)
     response.json.return_value = {"error": {"message": "Invalid parameter", "code": 100}}
-    with patch("whatsapp.requests.post", return_value=response):
+    with patch.object(requests.Session, "request", return_value=response):
         with pytest.raises(InvalidParameterException):
             msg.send(sender=1)

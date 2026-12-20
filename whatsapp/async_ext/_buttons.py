@@ -59,14 +59,14 @@ async def send_button(
         "type": "interactive",
         "interactive": self.create_button(button),
     }
-    _log.info(f"Sending buttons to {recipient_id}")
+    _log.info("Sending buttons")
 
     async with async_session(self) as session:
         async with session.post(url, headers=self.headers, json=data) as r:
             if r.status == 200:
-                _log.info(f"Buttons sent to {recipient_id}")
+                _log.info("Buttons sent")
                 return await r.json()
-            _log.info(f"Buttons not sent to {recipient_id}")
+            _log.info("Buttons not sent")
             _log.info(f"Status code: {r.status}")
             _log.info("Request failed (status=%s)", r.status)
             return Handle(await r.json())
@@ -106,14 +106,14 @@ async def send_reply_button(
         "type": "interactive",
         "interactive": button,
     }
-    _log.info(f"Sending buttons to {recipient_id}")
+    _log.info("Sending buttons")
 
     async with async_session(self) as session:
         async with session.post(url, headers=self.headers, json=data) as r:
             if r.status == 200:
-                _log.info(f"Buttons sent to {recipient_id}")
+                _log.info("Buttons sent")
                 return await r.json()
-            _log.info(f"Buttons not sent to {recipient_id}")
+            _log.info("Buttons not sent")
             _log.info(f"Status code: {r.status}")
             _log.info("Request failed (status=%s)", r.status)
             return Handle(await r.json())
@@ -164,14 +164,14 @@ async def send_cta_url(
         "type": "interactive",
         "interactive": interactive,
     }
-    _log.info(f"Sending CTA URL to {recipient_id}")
+    _log.info("Sending CTA URL")
 
     async with async_session(self) as session:
         async with session.post(endpoint, headers=self.headers, json=data) as r:
             if r.status == 200:
-                _log.info(f"CTA URL sent to {recipient_id}")
+                _log.info("CTA URL sent")
                 return await r.json()
-            _log.info(f"CTA URL not sent to {recipient_id}")
+            _log.info("CTA URL not sent")
             _log.info(f"Status code: {r.status}")
             _log.info("Request failed (status=%s)", r.status)
             return Handle(await r.json())
@@ -206,14 +206,14 @@ async def send_location_request(
             "action": {"name": "send_location"},
         },
     }
-    _log.info(f"Sending location request to {recipient_id}")
+    _log.info("Sending location request")
 
     async with async_session(self) as session:
         async with session.post(endpoint, headers=self.headers, json=data) as r:
             if r.status == 200:
-                _log.info(f"Location request sent to {recipient_id}")
+                _log.info("Location request sent")
                 return await r.json()
-            _log.info(f"Location request not sent to {recipient_id}")
+            _log.info("Location request not sent")
             _log.info(f"Status code: {r.status}")
             _log.info("Request failed (status=%s)", r.status)
             return Handle(await r.json())

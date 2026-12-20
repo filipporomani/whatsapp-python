@@ -2,6 +2,7 @@ import json
 from unittest.mock import Mock, patch
 
 import pytest
+import requests
 from fastapi.testclient import TestClient
 
 from whatsapp import AsyncMessage, AsyncWhatsApp, Message, WhatsApp
@@ -34,7 +35,7 @@ def test_pinned_version_sets_urls():
     assert app.LATEST == "v27.0"
     assert app.base_url == "https://graph.facebook.com/v27.0"
     assert app.url == "https://graph.facebook.com/v27.0/123456789/messages"
-    assert app.VERSION == "4.5.1"
+    assert app.VERSION == "5.0.0"
 
 
 def test_create_message_and_send_payload():
@@ -45,11 +46,11 @@ def test_create_message_and_send_payload():
     response = Mock()
     response.status_code = 200
     response.json.return_value = {"messages": [{"id": "wamid.1"}]}
-    with patch("whatsapp.requests.post", return_value=response) as post:
+    with patch.object(requests.Session, "request", return_value=response) as post:
         result = msg.send(sender=1)
         assert result["messages"][0]["id"] == "wamid.1"
         args, kwargs = post.call_args
-        assert args[0] == "https://graph.facebook.com/v27.0/123456789/messages"
+        assert args[1] == "https://graph.facebook.com/v27.0/123456789/messages"
         assert kwargs["json"]["text"]["body"] == "hi there"
 
 
@@ -87,7 +88,7 @@ def test_mark_as_read_with_typing_indicator():
     response = Mock()
     response.status_code = 200
     response.json.return_value = {"success": True}
-    with patch("whatsapp.requests.post", return_value=response) as post:
+    with patch.object(requests.Session, "request", return_value=response) as post:
         assert msg.show_typing() == {"success": True}
         payload = post.call_args.kwargs["json"]
         assert payload == {
@@ -104,7 +105,7 @@ def test_send_cta_url_and_location_request_payloads():
     response.status_code = 200
     response.json.return_value = {"messages": [{"id": "wamid.x"}]}
 
-    with patch("whatsapp.ext._buttons.requests.post", return_value=response) as post:
+    with patch.object(requests.Session, "request", return_value=response) as post:
         app.send_cta_url(
             body="Open our site",
             display_text="Visit",
@@ -135,7 +136,7 @@ def test_send_audio_voice_and_document_filename():
     response.status_code = 200
     response.json.return_value = {"messages": [{"id": "wamid.media"}]}
 
-    with patch("whatsapp.ext._send_media.requests.post", return_value=response) as post:
+    with patch.object(requests.Session, "request", return_value=response) as post:
         app.send_audio("media-id", "15550001111", link=False, voice=True, sender=1)
         audio = post.call_args.kwargs["json"]["audio"]
         assert audio == {"id": "media-id", "voice": True}
@@ -158,7 +159,7 @@ def test_send_template_omits_null_components():
     response = Mock()
     response.status_code = 200
     response.json.return_value = {"messages": [{"id": "wamid.t"}]}
-    with patch("whatsapp.ext._message.requests.post", return_value=response) as post:
+    with patch.object(requests.Session, "request", return_value=response) as post:
         app.send_template("hello_world", "15550001111", sender=1)
         template = post.call_args.kwargs["json"]["template"]
         assert template == {
@@ -196,8 +197,8 @@ def test_webhook_verification_and_message_dispatch():
     assert ok.text == "42"
 
     bad = client.get("/", params={"hub.verify_token": "nope", "hub.challenge": "42"})
-    assert bad.status_code == 200
-    assert bad.json() == {"success": False}
+    assert bad.status_code == 403
+    assert bad.text == "Verification failed"
 
     payload = {
         "entry": [

@@ -142,7 +142,7 @@ class Message(_MessageBase):
     def send(self, sender=None, preview_url: bool = True) -> dict:
         url, data = self._send_target(sender)
         data["text"] = {"preview_url": preview_url, "body": self.content}
-        _log.info(f"Sending message to {self.to}")
+        _log.info("Sending message")
         return self._post(url, data)
 
     def react(self, emoji: str) -> dict:
@@ -178,7 +178,7 @@ class AsyncMessage(_MessageBase):
     async def send(self, sender=None, preview_url: bool = True) -> dict:
         url, data = self._send_target(sender)
         data["text"] = {"preview_url": preview_url, "body": self.content}
-        _log.info(f"Sending message to {self.to}")
+        _log.info("Sending message")
         return await self._post(url, data)
 
     async def react(self, emoji: str) -> dict:

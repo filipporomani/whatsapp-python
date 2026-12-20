@@ -45,12 +45,12 @@ def send_location(
             "address": address,
         },
     }
-    _log.info(f"Sending location to {recipient_id}")
+    _log.info("Sending location")
     r = sync_post(self, url, json=data)
     if r.status_code == 200:
-        _log.info(f"Location sent to {recipient_id}")
+        _log.info("Location sent")
         return r.json()
-    _log.info(f"Location not sent to {recipient_id}")
+    _log.info("Location not sent")
     _log.info(f"Status code: {r.status_code}")
     _log.error("Request failed (status=%s)", r.status_code)
     return Handle(r.json())
@@ -110,12 +110,12 @@ def send_image(
             "type": "image",
             "image": {"id": image, "caption": caption},
         }
-    _log.info(f"Sending image to {recipient_id}")
+    _log.info("Sending image")
     r = sync_post(self, url, json=data)
     if r.status_code == 200:
-        _log.info(f"Image sent to {recipient_id}")
+        _log.info("Image sent")
         return r.json()
-    _log.info(f"Image not sent to {recipient_id}")
+    _log.info("Image not sent")
     _log.info(f"Status code: {r.status_code}")
     _log.error("Request failed (status=%s)", r.status_code)
     return Handle(r.json())
@@ -173,12 +173,12 @@ def send_sticker(
             "type": "sticker",
             "sticker": {"id": sticker},
         }
-    _log.info(f"Sending sticker to {recipient_id}")
+    _log.info("Sending sticker")
     r = sync_post(self, url, json=data)
     if r.status_code == 200:
-        _log.info(f"Sticker sent to {recipient_id}")
+        _log.info("Sticker sent")
         return r.json()
-    _log.info(f"Sticker not sent to {recipient_id}")
+    _log.info("Sticker not sent")
     _log.info(f"Status code: {r.status_code}")
     _log.error("Request failed (status=%s)", r.status_code)
     return Handle(r.json())
@@ -225,12 +225,12 @@ def send_audio(
         "type": "audio",
         "audio": audio_payload,
     }
-    _log.info(f"Sending audio to {recipient_id}")
+    _log.info("Sending audio")
     r = sync_post(self, url, json=data)
     if r.status_code == 200:
-        _log.info(f"Audio sent to {recipient_id}")
+        _log.info("Audio sent")
         return r.json()
-    _log.info(f"Audio not sent to {recipient_id}")
+    _log.info("Audio not sent")
     _log.info(f"Status code: {r.status_code}")
     _log.error("Request failed (status=%s)", r.status_code)
     return Handle(r.json())
@@ -283,12 +283,12 @@ def send_video(
             "type": "video",
             "video": {"id": video, "caption": caption},
         }
-    _log.info(f"Sending video to {recipient_id}")
+    _log.info("Sending video")
     r = sync_post(self, url, json=data)
     if r.status_code == 200:
-        _log.info(f"Video sent to {recipient_id}")
+        _log.info("Video sent")
         return r.json()
-    _log.info(f"Video not sent to {recipient_id}")
+    _log.info("Video not sent")
     _log.info(f"Status code: {r.status_code}")
     _log.error("Request failed (status=%s)", r.status_code)
     return Handle(r.json())
@@ -341,12 +341,12 @@ def send_document(
         "document": document_payload,
     }
 
-    _log.info(f"Sending document to {recipient_id}")
+    _log.info("Sending document")
     r = sync_post(self, url, json=data)
     if r.status_code == 200:
-        _log.info(f"Document sent to {recipient_id}")
+        _log.info("Document sent")
         return r.json()
-    _log.info(f"Document not sent to {recipient_id}")
+    _log.info("Document not sent")
     _log.info(f"Status code: {r.status_code}")
     _log.error("Request failed (status=%s)", r.status_code)
     return Handle(r.json())
