@@ -1,6 +1,8 @@
-from whatsapp import WhatsApp, Message
-from dotenv import load_dotenv
 from os import getenv
+
+from dotenv import load_dotenv
+
+from whatsapp import WhatsApp
 
 load_dotenv()
 token = getenv("TOKEN") or getenv("GRAPH_API_TOKEN")

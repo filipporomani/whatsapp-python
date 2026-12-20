@@ -1,8 +1,10 @@
-from whatsapp import WhatsApp, Message, AsyncWhatsApp
-from dotenv import load_dotenv
-from os import getenv
 import asyncio
-from logging import getLogger, basicConfig, DEBUG
+from logging import DEBUG, basicConfig, getLogger
+from os import getenv
+
+from dotenv import load_dotenv
+
+from whatsapp import AsyncWhatsApp, WhatsApp
 
 load_dotenv()
 token = getenv("TOKEN") or getenv("GRAPH_API_TOKEN")
@@ -103,7 +105,8 @@ async def run_test():
     )
     while not v.done():
         await asyncio.sleep(1)
-    try: app.handle(v.result())
+    try:
+        app.handle(v.result())
     except Exception as error:
         print(f"error: {error}")
     print("sending wrong button")
@@ -117,10 +120,11 @@ async def run_test():
     )
     while not v.done():
         await asyncio.sleep(1)
-    try: app.handle(v.result())
-    except Exception as error:  
+    try:
+        app.handle(v.result())
+    except Exception as error:
         print(f"error: {error}")
-        raise Exception("Error")
+        raise Exception("Error") from error
     
     
     print(f"send_button: {v}")

@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Mapping, Optional, Union
+from collections.abc import Mapping
+from typing import Any
 
-from ._helpers import messages_url
-from .._http import async_post_json
 from .. import _payloads_interactive as P
+from .._http import async_post_json
+from ._helpers import messages_url
 
 
 async def send_flow(
@@ -15,16 +16,16 @@ async def send_flow(
     recipient_id: str,
     flow_cta: str,
     *,
-    flow_id: Optional[str] = None,
-    flow_name: Optional[str] = None,
-    flow_token: Optional[str] = None,
+    flow_id: str | None = None,
+    flow_name: str | None = None,
+    flow_token: str | None = None,
     flow_action: str = "navigate",
-    flow_action_payload: Optional[Mapping[str, Any]] = None,
-    header: Optional[Union[str, Mapping[str, Any]]] = None,
-    footer: Optional[Union[str, Mapping[str, Any]]] = None,
+    flow_action_payload: Mapping[str, Any] | None = None,
+    header: str | Mapping[str, Any] | None = None,
+    footer: str | Mapping[str, Any] | None = None,
     flow_message_version: str = "3",
     sender=None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Send a WhatsApp Flows interactive message.
 
@@ -52,10 +53,10 @@ async def send_catalog_message(
     body: str,
     recipient_id: str,
     *,
-    thumbnail_product_retailer_id: Optional[str] = None,
-    footer: Optional[Union[str, Mapping[str, Any]]] = None,
+    thumbnail_product_retailer_id: str | None = None,
+    footer: str | Mapping[str, Any] | None = None,
     sender=None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Send a catalog thumbnail message."""
     payload = P.build_catalog_message(
         body,
@@ -72,10 +73,10 @@ async def send_product(
     catalog_id: str,
     product_retailer_id: str,
     *,
-    body: Optional[str] = None,
-    footer: Optional[Union[str, Mapping[str, Any]]] = None,
+    body: str | None = None,
+    footer: str | Mapping[str, Any] | None = None,
     sender=None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Send a single-product message."""
     payload = P.build_product(
         recipient_id, catalog_id, product_retailer_id, body=body, footer=footer
@@ -87,13 +88,13 @@ async def send_product_list(
     self,
     recipient_id: str,
     catalog_id: str,
-    header: Union[str, Mapping[str, Any]],
+    header: str | Mapping[str, Any],
     body: str,
-    sections: List[Mapping[str, Any]],
+    sections: list[Mapping[str, Any]],
     *,
-    footer: Optional[Union[str, Mapping[str, Any]]] = None,
+    footer: str | Mapping[str, Any] | None = None,
     sender=None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Send a multi-product list message (up to 30 products)."""
     payload = P.build_product_list(
         recipient_id, catalog_id, header, body, sections, footer=footer
@@ -107,11 +108,11 @@ async def send_address_message(
     recipient_id: str,
     *,
     country: str,
-    header: Optional[Union[str, Mapping[str, Any]]] = None,
-    footer: Optional[Union[str, Mapping[str, Any]]] = None,
-    parameters: Optional[Mapping[str, Any]] = None,
+    header: str | Mapping[str, Any] | None = None,
+    footer: str | Mapping[str, Any] | None = None,
+    parameters: Mapping[str, Any] | None = None,
     sender=None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Request a delivery address from the user.
 
@@ -133,11 +134,11 @@ async def send_call_permission_request(
     self,
     recipient_id: str,
     *,
-    body: Optional[str] = None,
-    header: Optional[Union[str, Mapping[str, Any]]] = None,
-    footer: Optional[Union[str, Mapping[str, Any]]] = None,
+    body: str | None = None,
+    header: str | Mapping[str, Any] | None = None,
+    footer: str | Mapping[str, Any] | None = None,
     sender=None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Ask the user for permission to place a WhatsApp call."""
     payload = P.build_call_permission_request(
         recipient_id, body=body, header=header, footer=footer

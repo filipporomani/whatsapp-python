@@ -1,7 +1,9 @@
 # Requires: pip install "whatsapp-python[dotenv]"
 from os import getenv
-from whatsapp import WhatsApp
+
 from dotenv import load_dotenv
+
+from whatsapp import WhatsApp
 
 if __name__ == "__main__":
     load_dotenv()

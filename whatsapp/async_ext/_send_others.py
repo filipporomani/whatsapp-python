@@ -1,5 +1,5 @@
 import logging
-from typing import Any, Dict, List
+from typing import Any
 
 from .._http import async_post_json
 from .._payloads_media import build_contacts, build_custom_json
@@ -32,7 +32,7 @@ async def send_custom_json(
 
 
 async def send_contacts(
-    self, contacts: List[Dict[Any, Any]], recipient_id: str, sender=None
+    self, contacts: list[dict[Any, Any]], recipient_id: str, sender=None
 ) -> dict:
     """send_contacts
 

@@ -12,7 +12,6 @@ from whatsapp.ext._static import (
     is_message,
 )
 
-
 SAMPLE_TEXT = {
     "entry": [
         {

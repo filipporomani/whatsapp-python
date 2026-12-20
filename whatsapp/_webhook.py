@@ -6,7 +6,8 @@ import hashlib
 import hmac
 import threading
 from collections import OrderedDict
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from collections.abc import Iterator
+from typing import Any
 
 SIGNATURE_HEADER = "x-hub-signature-256"
 
@@ -16,21 +17,21 @@ def compute_signature(app_secret: str, body: bytes) -> str:
     return f"sha256={digest}"
 
 
-def verify_signature(app_secret: str, body: bytes, header: Optional[str]) -> bool:
+def verify_signature(app_secret: str, body: bytes, header: str | None) -> bool:
     """Constant-time check of Meta's ``X-Hub-Signature-256`` header."""
     if not app_secret or not header:
         return False
     return hmac.compare_digest(compute_signature(app_secret, body), header.strip())
 
 
-def tokens_match(expected: str, received: Optional[str]) -> bool:
+def tokens_match(expected: str, received: str | None) -> bool:
     """Constant-time verify-token comparison; an empty token never matches."""
     if not expected or received is None:
         return False
     return hmac.compare_digest(expected.encode(), received.encode())
 
 
-def split_events(data: Dict[str, Any]) -> Iterator[Tuple[str, Dict[str, Any]]]:
+def split_events(data: dict[str, Any]) -> Iterator[tuple[str, dict[str, Any]]]:
     """Explode a webhook delivery into one normalised payload per event.
 
     Meta batches several messages/statuses/changes in one request. Each yielded
@@ -53,21 +54,21 @@ def split_events(data: Dict[str, Any]) -> Iterator[Tuple[str, Dict[str, Any]]]:
             value = change.get("value") or {}
             field_name = change.get("field")
 
-            def wrap(new_value: Dict[str, Any]) -> Dict[str, Any]:
+            def wrap(new_value: dict[str, Any]) -> dict[str, Any]:
                 return {
                     **{k: v for k, v in data.items() if k != "entry"},
                     "entry": [
                         {
-                            **entry_base,
-                            "changes": [{"field": field_name, "value": new_value}],
+                            **entry_base,  # noqa: B023 - wrap() is called within the same iteration
+                            "changes": [{"field": field_name, "value": new_value}],  # noqa: B023,
                         }
                     ],
                 }
 
-            messages: List[Dict[str, Any]] = (
+            messages: list[dict[str, Any]] = (
                 value.get("messages") if isinstance(value, dict) else None
             ) or []
-            statuses: List[Dict[str, Any]] = (
+            statuses: list[dict[str, Any]] = (
                 value.get("statuses") if isinstance(value, dict) else None
             ) or []
             if not messages and not statuses:
@@ -95,7 +96,7 @@ class MemoryDedupe:
 
     def __init__(self, size: int = 2048):
         self._size = max(1, size)
-        self._seen: "OrderedDict[str, None]" = OrderedDict()
+        self._seen: OrderedDict[str, None] = OrderedDict()
         self._lock = threading.Lock()
 
     def begin(self, key: str) -> bool:

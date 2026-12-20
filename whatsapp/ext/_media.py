@@ -1,6 +1,6 @@
 import logging
 import os
-from typing import Any, Dict, Union
+from typing import Any
 
 from .._http import sync_delete, sync_get, sync_post
 from .._media_utils import (
@@ -14,7 +14,7 @@ from ..errors import Handle
 _log = logging.getLogger("whatsapp")
 
 
-def upload_media(self, media: str, sender=None) -> Union[Dict[Any, Any], None]:
+def upload_media(self, media: str, sender=None) -> dict[Any, Any] | None:
     """
     Uploads a media to the cloud api and returns the id of the media
 
@@ -54,7 +54,7 @@ def upload_media(self, media: str, sender=None) -> Union[Dict[Any, Any], None]:
     return Handle(r.json())
 
 
-def delete_media(self, media_id: str) -> Union[Dict[Any, Any], None]:
+def delete_media(self, media_id: str) -> dict[Any, Any] | None:
     """
     Deletes a media from the cloud api
 
@@ -70,7 +70,7 @@ def delete_media(self, media_id: str) -> Union[Dict[Any, Any], None]:
     return Handle(r.json())
 
 
-def query_media_url(self, media_id: str) -> Union[str, None]:
+def query_media_url(self, media_id: str) -> str | None:
     """
     Query media url from media id obtained either by manually uploading media or received media
 
@@ -95,7 +95,7 @@ def query_media_url(self, media_id: str) -> Union[str, None]:
 
 def download_media(
     self, media_url: str, mime_type: str, file_path: str = "temp"
-) -> Union[str, None]:
+) -> str | None:
     """
     Download media from a media url obtained from :meth:`query_media_url`.
 

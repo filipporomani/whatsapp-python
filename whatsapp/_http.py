@@ -11,7 +11,7 @@ import asyncio
 import json
 import logging
 import time
-from typing import Any, Optional
+from typing import Any
 from urllib.parse import urlparse
 
 import aiohttp
@@ -54,7 +54,7 @@ def _error_body(status: int, text: str) -> dict:
     return {"error": {"message": (text or "")[:300] or f"HTTP {status}", "code": status}}
 
 
-def _backoff(attempt: int, retry_after: Optional[str]) -> float:
+def _backoff(attempt: int, retry_after: str | None) -> float:
     if retry_after:
         try:
             return min(float(retry_after), _MAX_BACKOFF)
@@ -160,7 +160,7 @@ class _RequestContext:
         self._url = url
         self._kwargs = kwargs
         self._retries = retries
-        self._response: Optional[aiohttp.ClientResponse] = None
+        self._response: aiohttp.ClientResponse | None = None
 
     async def __aenter__(self) -> AsyncResponse:
         can_retry = "data" not in self._kwargs

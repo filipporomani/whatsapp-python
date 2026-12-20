@@ -7,120 +7,213 @@ from __future__ import annotations
 import logging
 import os
 import threading
-from typing import Any, Callable, Optional, Union
+from collections.abc import Callable
+from typing import Any, Optional, Union
 
 import requests
 
 _log = logging.getLogger("whatsapp")
 
-from .constants import VERSION
-from .errors import Handle
-from .graph_api import resolve_graph_api_version
-from .ext._property import authorized
-from .ext._send_others import send_custom_json, send_contacts
-from .ext._message import send_template
-from .ext._send_media import (
-    send_image,
-    send_video,
-    send_audio,
-    send_location,
-    send_sticker,
-    send_document,
-)
-from .ext._media import upload_media, query_media_url, download_media, delete_media
-from .ext._buttons import (
-    send_button,
-    create_button,
-    send_reply_button,
-    send_cta_url,
-    send_location_request,
-)
-from .ext._interactive import (
-    send_flow,
-    send_catalog_message,
-    send_product,
-    send_product_list,
-    send_address_message,
-    send_call_permission_request,
-)
-from .ext._static import (
-    is_message,
-    get_mobile,
-    get_author,
-    get_name,
-    get_message,
-    get_message_id,
-    get_message_type,
-    get_message_timestamp,
-    get_audio,
-    get_delivery,
-    get_document,
-    get_image,
-    get_sticker,
-    get_interactive_response,
-    get_location,
-    get_video,
-    get_reaction,
-    changed_field,
-)
-
-from .async_ext._property import authorized as async_authorized
-from .async_ext._send_others import (
-    send_custom_json as async_send_custom_json,
-    send_contacts as async_send_contacts,
-)
-from .async_ext._message import send_template as async_send_template
-from .async_ext._send_media import (
-    send_image as async_send_image,
-    send_video as async_send_video,
-    send_audio as async_send_audio,
-    send_location as async_send_location,
-    send_sticker as async_send_sticker,
-    send_document as async_send_document,
-)
-from .async_ext._media import (
-    upload_media as async_upload_media,
-    query_media_url as async_query_media_url,
-    download_media as async_download_media,
-    delete_media as async_delete_media,
+from ._http import DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT, close_async_session
+from ._message import AsyncMessage, Message
+from ._webhook import MemoryDedupe
+from .async_ext._buttons import (
+    create_button as async_create_button,
 )
 from .async_ext._buttons import (
     send_button as async_send_button,
-    create_button as async_create_button,
-    send_reply_button as async_send_reply_button,
+)
+from .async_ext._buttons import (
     send_cta_url as async_send_cta_url,
+)
+from .async_ext._buttons import (
     send_location_request as async_send_location_request,
+)
+from .async_ext._buttons import (
+    send_reply_button as async_send_reply_button,
+)
+from .async_ext._interactive import (
+    send_address_message as async_send_address_message,
+)
+from .async_ext._interactive import (
+    send_call_permission_request as async_send_call_permission_request,
+)
+from .async_ext._interactive import (
+    send_catalog_message as async_send_catalog_message,
 )
 from .async_ext._interactive import (
     send_flow as async_send_flow,
-    send_catalog_message as async_send_catalog_message,
+)
+from .async_ext._interactive import (
     send_product as async_send_product,
+)
+from .async_ext._interactive import (
     send_product_list as async_send_product_list,
-    send_address_message as async_send_address_message,
-    send_call_permission_request as async_send_call_permission_request,
+)
+from .async_ext._management import (
+    create_template as async_create_template,
+)
+from .async_ext._management import (
+    delete_template as async_delete_template,
+)
+from .async_ext._management import (
+    get_business_profile as async_get_business_profile,
+)
+from .async_ext._management import (
+    list_templates as async_list_templates,
+)
+from .async_ext._management import (
+    update_business_profile as async_update_business_profile,
+)
+from .async_ext._media import (
+    delete_media as async_delete_media,
+)
+from .async_ext._media import (
+    download_media as async_download_media,
+)
+from .async_ext._media import (
+    query_media_url as async_query_media_url,
+)
+from .async_ext._media import (
+    upload_media as async_upload_media,
+)
+from .async_ext._message import send_template as async_send_template
+from .async_ext._property import authorized as async_authorized
+from .async_ext._send_media import (
+    send_audio as async_send_audio,
+)
+from .async_ext._send_media import (
+    send_document as async_send_document,
+)
+from .async_ext._send_media import (
+    send_image as async_send_image,
+)
+from .async_ext._send_media import (
+    send_location as async_send_location,
+)
+from .async_ext._send_media import (
+    send_sticker as async_send_sticker,
+)
+from .async_ext._send_media import (
+    send_video as async_send_video,
+)
+from .async_ext._send_others import (
+    send_contacts as async_send_contacts,
+)
+from .async_ext._send_others import (
+    send_custom_json as async_send_custom_json,
+)
+from .async_ext._static import (
+    changed_field as async_changed_field,
+)
+from .async_ext._static import (
+    get_audio as async_get_audio,
+)
+from .async_ext._static import (
+    get_author as async_get_author,
+)
+from .async_ext._static import (
+    get_delivery as async_get_delivery,
+)
+from .async_ext._static import (
+    get_document as async_get_document,
+)
+from .async_ext._static import (
+    get_image as async_get_image,
+)
+from .async_ext._static import (
+    get_interactive_response as async_get_interactive_response,
+)
+from .async_ext._static import (
+    get_location as async_get_location,
+)
+from .async_ext._static import (
+    get_message as async_get_message,
+)
+from .async_ext._static import (
+    get_message_id as async_get_message_id,
+)
+from .async_ext._static import (
+    get_message_timestamp as async_get_message_timestamp,
+)
+from .async_ext._static import (
+    get_message_type as async_get_message_type,
+)
+from .async_ext._static import (
+    get_mobile as async_get_mobile,
+)
+from .async_ext._static import (
+    get_name as async_get_name,
+)
+from .async_ext._static import (
+    get_reaction as async_get_reaction,
+)
+from .async_ext._static import (
+    get_sticker as async_get_sticker,
+)
+from .async_ext._static import (
+    get_video as async_get_video,
 )
 from .async_ext._static import (
     is_message as async_is_message,
-    get_mobile as async_get_mobile,
-    get_author as async_get_author,
-    get_name as async_get_name,
-    get_message as async_get_message,
-    get_message_id as async_get_message_id,
-    get_message_type as async_get_message_type,
-    get_message_timestamp as async_get_message_timestamp,
-    get_audio as async_get_audio,
-    get_delivery as async_get_delivery,
-    get_document as async_get_document,
-    get_image as async_get_image,
-    get_sticker as async_get_sticker,
-    get_interactive_response as async_get_interactive_response,
-    get_location as async_get_location,
-    get_video as async_get_video,
-    get_reaction as async_get_reaction,
-    changed_field as async_changed_field,
 )
-from ._http import DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT, close_async_session
-from ._message import AsyncMessage, Message
+from .constants import DEFAULT_GRAPH_API_VERSION, VERSION
+from .errors import Handle
+from .ext._buttons import (
+    create_button,
+    send_button,
+    send_cta_url,
+    send_location_request,
+    send_reply_button,
+)
+from .ext._interactive import (
+    send_address_message,
+    send_call_permission_request,
+    send_catalog_message,
+    send_flow,
+    send_product,
+    send_product_list,
+)
+from .ext._management import (
+    create_template,
+    delete_template,
+    get_business_profile,
+    list_templates,
+    update_business_profile,
+)
+from .ext._media import delete_media, download_media, query_media_url, upload_media
+from .ext._message import send_template
+from .ext._property import authorized
+from .ext._send_media import (
+    send_audio,
+    send_document,
+    send_image,
+    send_location,
+    send_sticker,
+    send_video,
+)
+from .ext._send_others import send_contacts, send_custom_json
+from .ext._static import (
+    changed_field,
+    get_audio,
+    get_author,
+    get_delivery,
+    get_document,
+    get_image,
+    get_interactive_response,
+    get_location,
+    get_message,
+    get_message_id,
+    get_message_timestamp,
+    get_message_type,
+    get_mobile,
+    get_name,
+    get_reaction,
+    get_sticker,
+    get_video,
+    is_message,
+)
+from .graph_api import resolve_graph_api_version
 from .models import (  # noqa: F401
     BusinessProfile,
     Contact,
@@ -135,22 +228,6 @@ from .models import (  # noqa: F401
     TextContent,
     parse_business_profile,
     parse_templates,
-)
-from ._webhook import MemoryDedupe
-from .constants import DEFAULT_GRAPH_API_VERSION
-from .ext._management import (
-    list_templates,
-    create_template,
-    delete_template,
-    get_business_profile,
-    update_business_profile,
-)
-from .async_ext._management import (
-    list_templates as async_list_templates,
-    create_template as async_create_template,
-    delete_template as async_delete_template,
-    get_business_profile as async_get_business_profile,
-    update_business_profile as async_update_business_profile,
 )
 
 
@@ -213,17 +290,17 @@ class WhatsApp:
     def __init__(
         self,
         token: str = "",
-        phone_number_id: Union[dict, str] = "",
+        phone_number_id: dict | str = "",
         logger: bool = True,
         update_check: bool = False,
         verify_token: str = "",
         debug: bool = False,
         version: str = DEFAULT_GRAPH_API_VERSION,
         *,
-        app_secret: Optional[str] = None,
+        app_secret: str | None = None,
         timeout: float = DEFAULT_TIMEOUT,
         max_retries: int = DEFAULT_MAX_RETRIES,
-        business_account_id: Optional[str] = None,
+        business_account_id: str | None = None,
         webhook_path: str = "/",
         dedupe: bool = True,
         dedupe_size: int = 2048,
@@ -302,7 +379,7 @@ class WhatsApp:
         else:
             self.dedupe_store = None
         self._type_handlers: dict = {}
-        self.status_handler: Optional[Callable[..., Any]] = None
+        self.status_handler: Callable[..., Any] | None = None
         self._session = None
         self._aio_session = None
         self._app = None
@@ -397,7 +474,7 @@ class WhatsApp:
     get_business_profile = get_business_profile
     update_business_profile = update_business_profile
 
-    def create_message(self, **kwargs) -> "Message":
+    def create_message(self, **kwargs) -> Message:
         """Create a message object (data, content, to, rec_type)."""
         return Message(**kwargs, instance=self)
 
@@ -408,19 +485,19 @@ class WhatsApp:
 
         return deco if handler is None else deco(handler)
 
-    def on_message(self, handler: Optional[Callable[..., Any]] = None):
+    def on_message(self, handler: Callable[..., Any] | None = None):
         """Set the handler for incoming messages (usable as decorator)."""
         return self._register("message_handler", handler)
 
-    def on_event(self, handler: Optional[Callable[..., Any]] = None):
+    def on_event(self, handler: Callable[..., Any] | None = None):
         """Set the handler for other events (usable as decorator)."""
         return self._register("other_handler", handler)
 
-    def on_verification(self, handler: Optional[Callable[..., Any]] = None):
+    def on_verification(self, handler: Callable[..., Any] | None = None):
         """Set the handler for verification (usable as decorator)."""
         return self._register("verification_handler", handler)
 
-    def on_status(self, handler: Optional[Callable[..., Any]] = None):
+    def on_status(self, handler: Callable[..., Any] | None = None):
         """Set the handler for delivery/read status updates."""
         return self._register("status_handler", handler)
 
@@ -547,7 +624,7 @@ class AsyncWhatsApp(WhatsApp):
     def handle(self, data: dict):
         return Handle(data)
 
-    def create_message(self, **kwargs) -> "AsyncMessage":
+    def create_message(self, **kwargs) -> AsyncMessage:
         """Create an async message object (data, content, to, rec_type)."""
         return AsyncMessage(**kwargs, instance=self)
 

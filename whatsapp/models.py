@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 __all__ = [
     "StatusUpdate", "Contact", "TextContent", "MediaContent", "LocationContent",
@@ -18,15 +18,15 @@ class StatusUpdate:
 
     id: str
     status: str
-    recipient_id: Optional[str] = None
-    timestamp: Optional[str] = None
-    conversation: Optional[Dict[str, Any]] = None
-    pricing: Optional[Dict[str, Any]] = None
-    errors: List[Dict[str, Any]] = field(default_factory=list)
-    raw: Dict[str, Any] = field(default_factory=dict, repr=False)
+    recipient_id: str | None = None
+    timestamp: str | None = None
+    conversation: dict[str, Any] | None = None
+    pricing: dict[str, Any] | None = None
+    errors: list[dict[str, Any]] = field(default_factory=list)
+    raw: dict[str, Any] = field(default_factory=dict, repr=False)
 
     @classmethod
-    def from_dict(cls, status: Dict[str, Any]) -> "StatusUpdate":
+    def from_dict(cls, status: dict[str, Any]) -> StatusUpdate:
         return cls(
             id=str(status.get("id", "")),
             status=str(status.get("status", "")),
@@ -43,17 +43,17 @@ class StatusUpdate:
         return self.status == "failed"
 
 
-def _d(x: Any) -> Dict[str, Any]:
+def _d(x: Any) -> dict[str, Any]:
     return x if isinstance(x, dict) else {}
 
 
 @dataclass(frozen=True)
 class Contact:
-    wa_id: Optional[str] = None
-    name: Optional[str] = None
+    wa_id: str | None = None
+    name: str | None = None
 
     @classmethod
-    def from_dict(cls, data: Any) -> "Contact":
+    def from_dict(cls, data: Any) -> Contact:
         data = _d(data)
         return cls(wa_id=data.get("wa_id"), name=_d(data.get("profile")).get("name"))
 
@@ -63,21 +63,21 @@ class TextContent:
     body: str = ""
 
     @classmethod
-    def from_dict(cls, data: Any) -> "TextContent":
+    def from_dict(cls, data: Any) -> TextContent:
         return cls(body=str(_d(data).get("body", "")))
 
 
 @dataclass(frozen=True)
 class MediaContent:
-    id: Optional[str] = None
-    mime_type: Optional[str] = None
-    sha256: Optional[str] = None
-    caption: Optional[str] = None
-    filename: Optional[str] = None
+    id: str | None = None
+    mime_type: str | None = None
+    sha256: str | None = None
+    caption: str | None = None
+    filename: str | None = None
     voice: bool = False
 
     @classmethod
-    def from_dict(cls, data: Any) -> "MediaContent":
+    def from_dict(cls, data: Any) -> MediaContent:
         data = _d(data)
         return cls(
             id=data.get("id"),
@@ -91,13 +91,13 @@ class MediaContent:
 
 @dataclass(frozen=True)
 class LocationContent:
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
-    name: Optional[str] = None
-    address: Optional[str] = None
+    latitude: float | None = None
+    longitude: float | None = None
+    name: str | None = None
+    address: str | None = None
 
     @classmethod
-    def from_dict(cls, data: Any) -> "LocationContent":
+    def from_dict(cls, data: Any) -> LocationContent:
         data = _d(data)
         return cls(
             latitude=data.get("latitude"),
@@ -109,11 +109,11 @@ class LocationContent:
 
 @dataclass(frozen=True)
 class ReactionContent:
-    message_id: Optional[str] = None
-    emoji: Optional[str] = None
+    message_id: str | None = None
+    emoji: str | None = None
 
     @classmethod
-    def from_dict(cls, data: Any) -> "ReactionContent":
+    def from_dict(cls, data: Any) -> ReactionContent:
         data = _d(data)
         return cls(message_id=data.get("message_id"), emoji=data.get("emoji"))
 
@@ -121,13 +121,13 @@ class ReactionContent:
 @dataclass(frozen=True)
 class InteractiveReply:
     kind: str = ""
-    id: Optional[str] = None
-    title: Optional[str] = None
-    description: Optional[str] = None
-    payload_json: Optional[str] = None
+    id: str | None = None
+    title: str | None = None
+    description: str | None = None
+    payload_json: str | None = None
 
     @classmethod
-    def from_dict(cls, data: Any) -> "InteractiveReply":
+    def from_dict(cls, data: Any) -> InteractiveReply:
         data = _d(data)
         kind = str(data.get("type", ""))
         inner = _d(data.get(kind))
@@ -146,26 +146,26 @@ _MEDIA = ("image", "video", "audio", "document", "sticker")
 @dataclass(frozen=True)
 class InboundMessage:
     id: str = ""
-    from_: Optional[str] = None
-    timestamp: Optional[str] = None
+    from_: str | None = None
+    timestamp: str | None = None
     type: str = ""
-    contact: Optional[Contact] = None
-    text: Optional[TextContent] = None
-    image: Optional[MediaContent] = None
-    video: Optional[MediaContent] = None
-    audio: Optional[MediaContent] = None
-    document: Optional[MediaContent] = None
-    sticker: Optional[MediaContent] = None
-    location: Optional[LocationContent] = None
-    reaction: Optional[ReactionContent] = None
-    interactive: Optional[InteractiveReply] = None
-    context_message_id: Optional[str] = None
-    raw: Dict[str, Any] = field(default_factory=dict, repr=False)
+    contact: Contact | None = None
+    text: TextContent | None = None
+    image: MediaContent | None = None
+    video: MediaContent | None = None
+    audio: MediaContent | None = None
+    document: MediaContent | None = None
+    sticker: MediaContent | None = None
+    location: LocationContent | None = None
+    reaction: ReactionContent | None = None
+    interactive: InteractiveReply | None = None
+    context_message_id: str | None = None
+    raw: dict[str, Any] = field(default_factory=dict, repr=False)
 
     @classmethod
     def from_message(
-        cls, message: Any, contacts: Optional[List[Dict[str, Any]]] = None
-    ) -> "InboundMessage":
+        cls, message: Any, contacts: list[dict[str, Any]] | None = None
+    ) -> InboundMessage:
         m = _d(message)
         sender = m.get("from")
         contact = None
@@ -174,7 +174,7 @@ class InboundMessage:
                 contact = Contact.from_dict(c)
                 break
         mtype = str(m.get("type", ""))
-        kw: Dict[str, Any] = {}
+        kw: dict[str, Any] = {}
         if mtype == "text":
             kw["text"] = TextContent.from_dict(m.get("text"))
         elif mtype in _MEDIA:
@@ -197,7 +197,7 @@ class InboundMessage:
         )
 
     @classmethod
-    def from_payload(cls, data: Any) -> Optional["InboundMessage"]:
+    def from_payload(cls, data: Any) -> InboundMessage | None:
         try:
             value = data["entry"][0]["changes"][0]["value"]
             msg = value["messages"][0]
@@ -210,12 +210,12 @@ class InboundMessage:
 
 @dataclass(frozen=True)
 class SendResult:
-    message_ids: List[str] = field(default_factory=list)
-    contacts: List[Dict[str, Any]] = field(default_factory=list)
-    raw: Dict[str, Any] = field(default_factory=dict, repr=False)
+    message_ids: list[str] = field(default_factory=list)
+    contacts: list[dict[str, Any]] = field(default_factory=list)
+    raw: dict[str, Any] = field(default_factory=dict, repr=False)
 
     @classmethod
-    def from_dict(cls, data: Any) -> "SendResult":
+    def from_dict(cls, data: Any) -> SendResult:
         data = _d(data)
         return cls(
             message_ids=[
@@ -229,16 +229,16 @@ class SendResult:
 
 @dataclass(frozen=True)
 class Template:
-    id: Optional[str] = None
-    name: Optional[str] = None
-    status: Optional[str] = None
-    category: Optional[str] = None
-    language: Optional[str] = None
-    components: List[Dict[str, Any]] = field(default_factory=list)
-    raw: Dict[str, Any] = field(default_factory=dict, repr=False)
+    id: str | None = None
+    name: str | None = None
+    status: str | None = None
+    category: str | None = None
+    language: str | None = None
+    components: list[dict[str, Any]] = field(default_factory=list)
+    raw: dict[str, Any] = field(default_factory=dict, repr=False)
 
     @classmethod
-    def from_dict(cls, data: Any) -> "Template":
+    def from_dict(cls, data: Any) -> Template:
         data = _d(data)
         return cls(
             id=data.get("id"),
@@ -253,17 +253,17 @@ class Template:
 
 @dataclass(frozen=True)
 class BusinessProfile:
-    about: Optional[str] = None
-    address: Optional[str] = None
-    description: Optional[str] = None
-    email: Optional[str] = None
-    websites: List[str] = field(default_factory=list)
-    vertical: Optional[str] = None
-    profile_picture_url: Optional[str] = None
-    raw: Dict[str, Any] = field(default_factory=dict, repr=False)
+    about: str | None = None
+    address: str | None = None
+    description: str | None = None
+    email: str | None = None
+    websites: list[str] = field(default_factory=list)
+    vertical: str | None = None
+    profile_picture_url: str | None = None
+    raw: dict[str, Any] = field(default_factory=dict, repr=False)
 
     @classmethod
-    def from_dict(cls, data: Any) -> "BusinessProfile":
+    def from_dict(cls, data: Any) -> BusinessProfile:
         data = _d(data)
         return cls(
             about=data.get("about"),
@@ -277,7 +277,7 @@ class BusinessProfile:
         )
 
 
-def parse_templates(response: Any) -> List[Template]:
+def parse_templates(response: Any) -> list[Template]:
     items = _d(response).get("data") or []
     return [Template.from_dict(t) for t in items if isinstance(t, dict)]
 

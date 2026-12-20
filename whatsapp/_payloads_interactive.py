@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Mapping, Optional, Union
+from collections.abc import Mapping
+from typing import Any
 
 from .ext._helpers import optional_header_footer, text_object
 
-HeaderFooter = Optional[Union[str, Mapping[str, Any]]]
+HeaderFooter = str | Mapping[str, Any] | None
 
 
-def _envelope(to: str, interactive: Dict[str, Any]) -> Dict[str, Any]:
+def _envelope(to: str, interactive: dict[str, Any]) -> dict[str, Any]:
     return {
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
@@ -19,20 +20,20 @@ def _envelope(to: str, interactive: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def build_button_message(button: Dict[Any, Any]) -> Dict[Any, Any]:
+def build_button_message(button: dict[Any, Any]) -> dict[Any, Any]:
     data = {"type": "list", "action": button.get("action")}
     if button.get("header"):
-        data["header"] = text_object(button.get("header"), field="header")
+        data["header"] = text_object(button["header"], field="header")
     if button.get("body"):
-        data["body"] = text_object(button.get("body"), field="body")
+        data["body"] = text_object(button["body"], field="body")
     if button.get("footer"):
-        data["footer"] = text_object(button.get("footer"), field="footer")
+        data["footer"] = text_object(button["footer"], field="footer")
     if button.get("type"):
         data["type"] = button.get("type")
     return data
 
 
-def build_button(button: Dict[Any, Any], recipient_id: str) -> Dict[str, Any]:
+def build_button(button: dict[Any, Any], recipient_id: str) -> dict[str, Any]:
     return {
         "messaging_product": "whatsapp",
         "to": recipient_id,
@@ -41,7 +42,7 @@ def build_button(button: Dict[Any, Any], recipient_id: str) -> Dict[str, Any]:
     }
 
 
-def build_reply_button(button: Dict[Any, Any], recipient_id: str) -> Dict[str, Any]:
+def build_reply_button(button: dict[Any, Any], recipient_id: str) -> dict[str, Any]:
     if len(button["action"]["buttons"]) > 3:
         raise ValueError("The maximum number of buttons is 3.")
     return _envelope(recipient_id, button)
@@ -52,10 +53,10 @@ def build_cta_url(
     display_text: str,
     url: str,
     recipient_id: str,
-    header: str = None,
-    footer: str = None,
-) -> Dict[str, Any]:
-    interactive: Dict[Any, Any] = {
+    header: str | None = None,
+    footer: str | None = None,
+) -> dict[str, Any]:
+    interactive: dict[Any, Any] = {
         "type": "cta_url",
         "body": {"text": body},
         "action": {
@@ -70,7 +71,7 @@ def build_cta_url(
     return _envelope(recipient_id, interactive)
 
 
-def build_location_request(body: str, recipient_id: str) -> Dict[str, Any]:
+def build_location_request(body: str, recipient_id: str) -> dict[str, Any]:
     return _envelope(
         recipient_id,
         {
@@ -86,18 +87,18 @@ def build_flow(
     recipient_id: str,
     flow_cta: str,
     *,
-    flow_id: Optional[str] = None,
-    flow_name: Optional[str] = None,
-    flow_token: Optional[str] = None,
+    flow_id: str | None = None,
+    flow_name: str | None = None,
+    flow_token: str | None = None,
     flow_action: str = "navigate",
-    flow_action_payload: Optional[Mapping[str, Any]] = None,
+    flow_action_payload: Mapping[str, Any] | None = None,
     header: HeaderFooter = None,
     footer: HeaderFooter = None,
     flow_message_version: str = "3",
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     if bool(flow_id) == bool(flow_name):
         raise ValueError("Provide exactly one of flow_id or flow_name")
-    parameters: Dict[str, Any] = {
+    parameters: dict[str, Any] = {
         "flow_message_version": flow_message_version,
         "flow_cta": flow_cta,
         "flow_action": flow_action,
@@ -110,7 +111,7 @@ def build_flow(
         parameters["flow_token"] = flow_token
     if flow_action_payload:
         parameters["flow_action_payload"] = dict(flow_action_payload)
-    interactive: Dict[str, Any] = {
+    interactive: dict[str, Any] = {
         "type": "flow",
         "body": {"text": body},
         "action": {"name": "flow", "parameters": parameters},
@@ -123,15 +124,15 @@ def build_catalog_message(
     body: str,
     recipient_id: str,
     *,
-    thumbnail_product_retailer_id: Optional[str] = None,
+    thumbnail_product_retailer_id: str | None = None,
     footer: HeaderFooter = None,
-) -> Dict[str, Any]:
-    action: Dict[str, Any] = {"name": "catalog_message"}
+) -> dict[str, Any]:
+    action: dict[str, Any] = {"name": "catalog_message"}
     if thumbnail_product_retailer_id:
         action["parameters"] = {
             "thumbnail_product_retailer_id": thumbnail_product_retailer_id
         }
-    interactive: Dict[str, Any] = {
+    interactive: dict[str, Any] = {
         "type": "catalog_message",
         "body": {"text": body},
         "action": action,
@@ -145,10 +146,10 @@ def build_product(
     catalog_id: str,
     product_retailer_id: str,
     *,
-    body: Optional[str] = None,
+    body: str | None = None,
     footer: HeaderFooter = None,
-) -> Dict[str, Any]:
-    interactive: Dict[str, Any] = {
+) -> dict[str, Any]:
+    interactive: dict[str, Any] = {
         "type": "product",
         "action": {
             "catalog_id": catalog_id,
@@ -164,13 +165,13 @@ def build_product(
 def build_product_list(
     recipient_id: str,
     catalog_id: str,
-    header: Union[str, Mapping[str, Any]],
+    header: str | Mapping[str, Any],
     body: str,
-    sections: List[Mapping[str, Any]],
+    sections: list[Mapping[str, Any]],
     *,
     footer: HeaderFooter = None,
-) -> Dict[str, Any]:
-    interactive: Dict[str, Any] = {
+) -> dict[str, Any]:
+    interactive: dict[str, Any] = {
         "type": "product_list",
         "header": text_object(header, field="header"),
         "body": {"text": body},
@@ -187,11 +188,11 @@ def build_address_message(
     country: str,
     header: HeaderFooter = None,
     footer: HeaderFooter = None,
-    parameters: Optional[Mapping[str, Any]] = None,
-) -> Dict[str, Any]:
+    parameters: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     params = dict(parameters or {})
     params.setdefault("country", country)
-    interactive: Dict[str, Any] = {
+    interactive: dict[str, Any] = {
         "type": "address_message",
         "body": {"text": body},
         "action": {"name": "address_message", "parameters": params},
@@ -203,11 +204,11 @@ def build_address_message(
 def build_call_permission_request(
     recipient_id: str,
     *,
-    body: Optional[str] = None,
+    body: str | None = None,
     header: HeaderFooter = None,
     footer: HeaderFooter = None,
-) -> Dict[str, Any]:
-    interactive: Dict[str, Any] = {
+) -> dict[str, Any]:
+    interactive: dict[str, Any] = {
         "type": "call_permission_request",
         "action": {"name": "call_permission_request"},
     }

@@ -1,11 +1,9 @@
 import asyncio
 
 import pytest
+from _helpers_net import FakeResp, install_fake, make_async, make_client, patch_request, resp
 
 from whatsapp._media_utils import safe_extension
-from whatsapp.errors import Handler
-
-from _helpers_net import FakeResp, install_fake, make_async, make_client, patch_request, resp
 
 GOOD = "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1"
 

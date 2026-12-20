@@ -11,7 +11,7 @@ def send_template(
     self,
     template: str,
     recipient_id: str,
-    components: str = None,
+    components: str | None = None,
     lang: str = "en_US",
     sender=None,
 ) -> dict:

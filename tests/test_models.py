@@ -2,8 +2,15 @@ import pytest
 
 from whatsapp import Message
 from whatsapp.models import (
-    BusinessProfile, Contact, InboundMessage, InteractiveReply, SendResult,
-    StatusUpdate, Template, parse_business_profile, parse_templates,
+    BusinessProfile,
+    Contact,
+    InboundMessage,
+    InteractiveReply,
+    SendResult,
+    StatusUpdate,
+    Template,
+    parse_business_profile,
+    parse_templates,
 )
 
 

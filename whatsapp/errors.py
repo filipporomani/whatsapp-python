@@ -1,4 +1,3 @@
-from typing import Union
 
 
 class Handler(Exception):
@@ -326,15 +325,42 @@ pairings = {
 }
 
 
+def _details(data: dict) -> dict:
+    """Error payload attached to every raised exception.
+
+    ``error`` and ``code`` are the historical keys; ``subcode``,
+    ``user_message``, ``user_title`` and ``fbtrace_id`` are added when Meta
+    sends them, because the generic ``message`` is often just "Invalid parameter".
+    """
+    err = data["error"]
+    details = {"error": err.get("message"), "code": err["code"]}
+    for key, source in (
+        ("subcode", "error_subcode"),
+        ("user_title", "error_user_title"),
+        ("user_message", "error_user_msg"),
+        ("fbtrace_id", "fbtrace_id"),
+    ):
+        if err.get(source) is not None:
+            details[key] = err[source]
+    return details
+
+
 class Handle:
-    def __init__(self, data: dict) -> Union[Exception, None]:
+    """Raise the typed exception matching a Graph API error payload.
+
+    Always raises: a payload that does not look like a Graph API error (for
+    example a proxy's HTML error page) raises :class:`Handler` instead of
+    being silently returned as if the call had succeeded.
+    """
+
+    def __init__(self, data: dict) -> None:
         try:
             code = data["error"]["code"]
-            if code in pairings:
-                raise pairings[code]({"error": data["error"]["message"], "code": code})
-            else: 
-                if code in range(200, 300):
-                    raise ForbiddenException({"error": data["error"]["message"], "code": code})
-            raise Handler(Exception({"error": data["error"]["message"], "code": code}))
-        except KeyError:
-            return None
+            details = _details(data)
+        except (KeyError, TypeError):
+            raise Handler({"error": "Unexpected response from the Graph API", "code": None, "raw": data}) from None
+        if code in pairings:
+            raise pairings[code](details)
+        if code in range(200, 300):
+            raise ForbiddenException(details)
+        raise Handler(details)

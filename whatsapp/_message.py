@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from functools import cached_property
-from typing import Any, Optional
+from typing import Any
 
 from ._http import async_session, sync_post
 from .errors import Handle
@@ -26,8 +26,8 @@ _MEDIA_TYPES = {
 class _MessageBase:
     def __init__(
         self,
-        id: Optional[str] = None,
-        data: Optional[dict] = None,
+        id: str | None = None,
+        data: dict | None = None,
         instance: Any = None,
         content: str = "",
         to: str = "",

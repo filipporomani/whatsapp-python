@@ -3,12 +3,10 @@ import time
 
 import pytest
 import requests
+from _helpers_net import FakeResp, install_fake, make_async, make_client, patch_request, resp
 
-from whatsapp import _message
 from whatsapp._message import AsyncMessage, Message
 from whatsapp.errors import InvalidParameterException
-
-from _helpers_net import FakeResp, install_fake, make_async, make_client, patch_request, resp
 
 DATA = {
     "entry": [{"changes": [{"value": {

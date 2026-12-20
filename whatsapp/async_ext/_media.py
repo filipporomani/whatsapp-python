@@ -1,6 +1,6 @@
 import logging
 import os
-from typing import Any, Dict, Union
+from typing import Any
 
 import aiohttp
 
@@ -16,7 +16,7 @@ from ..errors import Handle
 _log = logging.getLogger("whatsapp")
 
 
-async def upload_media(self, media: str, sender=None) -> Union[Dict[str, Any], None]:
+async def upload_media(self, media: str, sender=None) -> dict[str, Any] | None:
     """
     Uploads a media to the cloud api and returns the id of the media
 
@@ -87,7 +87,7 @@ async def query_media_url(self, media_id: str):
 
 async def download_media(
     self, media_url: str, mime_type: str, file_path: str = "temp"
-) -> Union[str, None]:
+) -> str | None:
     """
     Download media from a media url obtained from :meth:`query_media_url`.
 

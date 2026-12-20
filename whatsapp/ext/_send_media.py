@@ -161,7 +161,7 @@ def send_document(
     caption: str = "",
     link: bool = True,
     sender=None,
-    filename: str = None,
+    filename: str | None = None,
 ) -> dict:
     """
     Sends a document message to a WhatsApp user

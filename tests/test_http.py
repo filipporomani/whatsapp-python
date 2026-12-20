@@ -1,11 +1,10 @@
 import asyncio
 
 import pytest
+from _helpers_net import FakeResp, install_fake, make_async, make_client, patch_request, resp
 
 from whatsapp import _http
 from whatsapp.errors import Handler, RateLimitException
-
-from _helpers_net import FakeResp, install_fake, make_async, make_client, patch_request, resp
 
 URL = "https://graph.facebook.com/v27.0/x"
 

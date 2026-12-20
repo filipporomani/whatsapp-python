@@ -1,13 +1,14 @@
 import logging
-from typing import Dict, Any
-from ._helpers import messages_url
-from .._http import sync_post_json
+from typing import Any
+
 from .. import _payloads_interactive as P
+from .._http import sync_post_json
+from ._helpers import messages_url
 
 _log = logging.getLogger("whatsapp")
 
 
-def create_button(self, button: Dict[Any, Any]) -> Dict[Any, Any]:
+def create_button(self, button: dict[Any, Any]) -> dict[Any, Any]:
     """
     Method to create a button object to be used in the send_message method.
 
@@ -20,8 +21,8 @@ def create_button(self, button: Dict[Any, Any]) -> Dict[Any, Any]:
 
 
 def send_button(
-    self, button: Dict[Any, Any], recipient_id: str, sender=None
-) -> Dict[Any, Any]:
+    self, button: dict[Any, Any], recipient_id: str, sender=None
+) -> dict[Any, Any]:
     """
     Sends an interactive buttons message to a WhatsApp user
 
@@ -42,8 +43,8 @@ def send_button(
 
 
 def send_reply_button(
-    self, button: Dict[Any, Any], recipient_id: str, sender=None
-) -> Dict[Any, Any]:
+    self, button: dict[Any, Any], recipient_id: str, sender=None
+) -> dict[Any, Any]:
     """
     Sends an interactive reply buttons[menu] message to a WhatsApp user
 
@@ -64,10 +65,10 @@ def send_cta_url(
     display_text: str,
     url: str,
     recipient_id: str,
-    header: str = None,
-    footer: str = None,
+    header: str | None = None,
+    footer: str | None = None,
     sender=None,
-) -> Dict[Any, Any]:
+) -> dict[Any, Any]:
     """
     Sends an interactive Call-to-Action URL button message.
 
@@ -80,7 +81,7 @@ def send_cta_url(
 
 def send_location_request(
     self, body: str, recipient_id: str, sender=None
-) -> Dict[Any, Any]:
+) -> dict[Any, Any]:
     """
     Sends a location request message that prompts the user to share their location.
 

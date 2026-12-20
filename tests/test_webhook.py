@@ -1,6 +1,5 @@
 import json
 
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -120,7 +119,9 @@ def test_on_text_dispatch_and_message_handler():
     post(c, msg_payload("t1"))
     img = msg_payload("i1")
     m = img["entry"][0]["changes"][0]["value"]["messages"][0]
-    m["type"] = "image"; m["image"] = {"id": "x", "mime_type": "image/jpeg"}; del m["text"]
+    m["type"] = "image"
+    m["image"] = {"id": "x", "mime_type": "image/jpeg"}
+    del m["text"]
     post(c, img)
     assert texts == ["t1"]
     assert allm == ["t1", "i1"]
