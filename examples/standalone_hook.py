@@ -30,7 +30,7 @@ messenger = WhatsApp(
 
 @messenger.on_text
 def on_text(msg):
-    logging.info("Text from %s (%s): %s", msg.sender, msg.name, msg.content)
+    logging.info("Text message received (%d chars)", len(msg.content or ""))
     msg.reply("Hello World")
 
 
