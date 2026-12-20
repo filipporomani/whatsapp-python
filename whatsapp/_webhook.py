@@ -31,6 +31,20 @@ def tokens_match(expected: str, received: str | None) -> bool:
     return hmac.compare_digest(expected.encode(), received.encode())
 
 
+def _match_contacts(message: Any, contacts: list[Any]) -> list[Any]:
+    """Contacts of ``message``: by phone (wa_id == from), else by BSUID."""
+    if not isinstance(message, dict):
+        return []
+    sender = message.get("from")
+    bsuid = message.get("from_user_id")
+    found: list[Any] = []
+    if sender:
+        found = [c for c in contacts if isinstance(c, dict) and c.get("wa_id") == sender]
+    if not found and bsuid:
+        found = [c for c in contacts if isinstance(c, dict) and c.get("user_id") == bsuid]
+    return found if len(found) == 1 else []
+
+
 def split_events(data: dict[str, Any]) -> Iterator[tuple[str, dict[str, Any]]]:
     """Explode a webhook delivery into one normalised payload per event.
 
@@ -77,12 +91,15 @@ def split_events(data: dict[str, Any]) -> Iterator[tuple[str, dict[str, Any]]]:
             base = {k: v for k, v in value.items() if k not in ("messages", "statuses")}
             contacts = value.get("contacts") or []
             for message in messages:
-                sender = message.get("from")
-                matching = [c for c in contacts if c.get("wa_id") == sender]
+                if not isinstance(message, dict):
+                    continue
+                matching = _match_contacts(message, contacts)
                 yield "message", wrap(
                     {**base, "contacts": matching or contacts, "messages": [message]}
                 )
             for status in statuses:
+                if not isinstance(status, dict):
+                    continue
                 yield "status", wrap({**base, "statuses": [status]})
 
 

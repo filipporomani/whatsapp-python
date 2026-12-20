@@ -227,6 +227,19 @@ except Handler as e:           # unmapped code, or a body that is not a Graph AP
 
 The first argument of every exception is a dict with `error` and `code`, plus `subcode`, `user_title`, `user_message` and `fbtrace_id` when Meta sends them. A response that does not look like a Graph API error (for example an HTML page from a proxy) raises `Handler` instead of being returned as success.
 
+## Users with a username (BSUID)
+
+When a WhatsApp user adopts a username, Meta omits their phone number from webhooks. `Message.user_id` holds their business-scoped user id and every sender accepts `recipient=` instead of a phone number:
+
+```python
+@wa.on_text
+def handle(msg):
+    msg.reply("Hi!")          # works with a phone number or a BSUID
+wa.send_template("hello_world", recipient="US.1234567890")   # no recipient_id needed
+```
+
+Authentication templates must still be sent to a phone number.
+
 ## Typed models
 
 `whatsapp.models` has frozen dataclasses (`InboundMessage`, `StatusUpdate`, `SendResult`, `Template`, `BusinessProfile`, ...). `Message.parsed` gives the typed view of an incoming message:

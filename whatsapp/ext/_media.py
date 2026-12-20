@@ -4,6 +4,7 @@ from typing import Any
 
 from .._http import sync_delete, sync_get, sync_post
 from .._media_utils import (
+    effective_mime,
     guess_mime,
     require_trusted_url,
     target_path,
@@ -54,15 +55,20 @@ def upload_media(self, media: str, sender=None) -> dict[Any, Any] | None:
     return Handle(r.json())
 
 
-def delete_media(self, media_id: str) -> dict[Any, Any] | None:
+def delete_media(
+    self, media_id: str, *, phone_number_id: str | None = None
+) -> dict[Any, Any] | None:
     """
     Deletes a media from the cloud api
 
     Args:
         media_id[str]: Id of the media to be deleted
+        phone_number_id[str]: Optional. If given, the request is only processed
+            when it matches the business phone number that owns the media.
     """
     _log.info(f"Deleting media {media_id}")
-    r = sync_delete(self, f"{self.base_url}/{media_id}")
+    kwargs = {"params": {"phone_number_id": phone_number_id}} if phone_number_id else {}
+    r = sync_delete(self, f"{self.base_url}/{media_id}", **kwargs)
     if r.status_code == 200:
         _log.info(f"Media {media_id} deleted")
         return r.json()
@@ -70,27 +76,45 @@ def delete_media(self, media_id: str) -> dict[Any, Any] | None:
     return Handle(r.json())
 
 
-def query_media_url(self, media_id: str) -> str | None:
+def get_media(self, media_id: str, phone_number_id: str | None = None) -> dict[str, Any]:
+    """
+    Query a media id and return the full response: ``id``, ``url``,
+    ``mime_type``, ``sha256``, ``file_size`` (and ``messaging_product``).
+
+    The ``url`` expires after 5 minutes. ``phone_number_id`` is optional; when
+    given the request is only processed if it matches the owning phone number.
+
+    REFERENCE: https://developers.facebook.com/docs/whatsapp/cloud-api/reference/media
+    """
+    _log.info(f"Querying media {media_id}")
+    kwargs = {"params": {"phone_number_id": phone_number_id}} if phone_number_id else {}
+    r = sync_get(self, f"{self.base_url}/{media_id}", **kwargs)
+    if r.status_code == 200:
+        return r.json()
+    _log.info(f"Media not queried for {media_id} (status={r.status_code})")
+    return Handle(r.json())
+
+
+def query_media_url(
+    self, media_id: str, *, phone_number_id: str | None = None
+) -> str | None:
     """
     Query media url from media id obtained either by manually uploading media or received media
 
     Args:
         media_id[str]: Media id of the media
+        phone_number_id[str]: Optional business phone number id check
 
     Returns:
-        str: Media url
+        str: Media url (expires after 5 minutes). Use :meth:`get_media` for
+        the mime type, sha256 and size too.
 
     Example:
         >>> from whatsapp import WhatsApp
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> whatsapp.query_media_url("media_id")
     """
-    _log.info(f"Querying media url for {media_id}")
-    r = sync_get(self, f"{self.base_url}/{media_id}")
-    if r.status_code == 200:
-        return r.json()["url"]
-    _log.info(f"Media url not queried for {media_id} (status={r.status_code})")
-    return Handle(r.json())
+    return get_media(self, media_id, phone_number_id).get("url")
 
 
 def download_media(
@@ -104,7 +128,8 @@ def download_media(
 
     Args:
         media_url[str]: Media url of the media
-        mime_type[str]: Mime type of the media (used to pick a safe extension)
+        mime_type[str]: Mime type of the media (used to pick a safe extension;
+                        a more specific response ``Content-Type`` wins)
         file_path[str]: Path of the file to be downloaded to. Default is "temp"
                         Do not include the file extension. It will be added automatically.
 
@@ -120,7 +145,13 @@ def download_media(
     if r.status_code != 200:
         _log.error(f"Error downloading media (status={r.status_code})")
         return Handle(r.json())
-    save_file_here = target_path(file_path, mime_type)
+    try:
+        content_type = r.headers.get("Content-Type")
+    except Exception:  # noqa: BLE001
+        content_type = None
+    if not isinstance(content_type, str):
+        content_type = None
+    save_file_here = target_path(file_path, effective_mime(mime_type, content_type))
     try:
         with open(save_file_here, "wb") as f:
             f.write(r.content)

@@ -258,6 +258,109 @@ class GenericUserException(Exception):  # invoked by code 135000
     pass
 
 
+# --- Codes added after auditing the error-codes reference ------------------
+# https://developers.facebook.com/docs/whatsapp/cloud-api/support/error-codes
+# (17/32/613 are the generic Graph API rate-limit codes, see
+# https://developers.facebook.com/docs/graph-api/overview/rate-limiting)
+class AccessTokenMissingException(AuthException):  # invoked by code 104
+    """No/invalid access token on the request (docs: 'Other endpoints may return 190 or 104')."""
+
+
+class UserRequestLimitException(ThrottlingException):  # invoked by code 17
+    """Graph API: user request limit reached."""
+
+
+class PageRequestLimitException(ThrottlingException):  # invoked by code 32
+    """Graph API: page-level request limit reached."""
+
+
+class CustomRateLimitException(ThrottlingException):  # invoked by code 613
+    """Graph API: custom (endpoint specific) rate limit reached."""
+
+
+class WabaCallRateLimitException(ThrottlingException):  # invoked by code 80008
+    """Too many calls to this WhatsApp Business Account (message-template edge)."""
+
+
+class RecipientNotInAllowedListException(Exception):  # invoked by code 131030
+    """The sender's (test number) recipient list does not include the recipient."""
+
+
+class SenderNotTestNumberException(Exception):  # invoked by code 131032
+    """WhatsApp cannot validate the sender as a test phone number."""
+
+
+class MessageNotDeliveredException(MetaDeliveryFailureException):  # invoked by code 131066
+    """Marketing message not delivered (template quality / price); successor of 131049."""
+
+
+class DuplicateOnboardingRequestException(Exception):  # invoked by code 1752041
+    """The client has already been invited to onboard by a partner."""
+
+
+class TemplateInsightsException(Exception):  # invoked by codes 200005-200007
+    """Template insights unavailable / cannot be disabled / not enabled."""
+
+
+class TemplateStatusUnchangeableException(TemplateValidationException):  # 2388039
+    pass
+
+
+class TemplateLimitExceededException(TemplateValidationException):  # 2388019
+    pass
+
+
+class TemplateCharacterLimitException(TemplateValidationException):  # 2388040
+    pass
+
+
+class TemplateHeaderFormatException(TemplateValidationException):  # 2388047
+    pass
+
+
+class TemplateBodyFormatException(TemplateValidationException):  # 2388072
+    pass
+
+
+class TemplateFooterFormatException(TemplateValidationException):  # 2388073
+    pass
+
+
+class TemplateParameterRatioException(TemplateValidationException):  # 2388293
+    pass
+
+
+class TemplateEdgeParameterException(TemplateValidationException):  # 2388299
+    """Variables at the very start or end of the template are not allowed."""
+
+
+class PhoneMigrationException(Exception):  # invoked by codes 2388012, 2388091, 2388093, 2388103
+    pass
+
+
+class MaintenanceModeException(MaintenanceException):  # invoked by code 2494100
+    pass
+
+
+class SyncRequestException(Exception):  # invoked by codes 2593107, 2593108
+    """Contacts/history synchronization limit or time-window violation."""
+
+
+class OboException(Exception):  # invoked by codes 2593079, 2593085
+    """OBO account mobility / ownership transfer error."""
+
+
+# Aliases with accurate names for historically misleading classes (the old
+# names stay valid and are the same objects).
+PolicyViolationException = CharacterFormatException  # 132007: template policy violation
+MediaUploadFailureException = MediaLoadFailureException  # 131053: media upload failed
+ThroughputRateLimitException = AppRateLimitException  # 130429: Cloud API throughput reached
+WabaRateLimitException = UserRateLimitException  # 80007: WABA rate limit
+DeletedPhoneNumberException = WrongPhoneNumberException  # 33: deleted/unknown phone number
+PermissionException = MethodException  # 3: capability or permissions issue
+InvalidParameterValueException = InvalidParameterTypeException  # 131009: invalid value
+
+
 pairings = {
     0: AuthException,
     1: UnknownAPIException,
@@ -322,6 +425,35 @@ pairings = {
     134101: TemplateSyncingException,
     134102: TemplateUnavailableException,
     135000: GenericUserException,
+    17: UserRequestLimitException,
+    32: PageRequestLimitException,
+    104: AccessTokenMissingException,
+    613: CustomRateLimitException,
+    80008: WabaCallRateLimitException,
+    131030: RecipientNotInAllowedListException,
+    131032: SenderNotTestNumberException,
+    131066: MessageNotDeliveredException,
+    200005: TemplateInsightsException,
+    200006: TemplateInsightsException,
+    200007: TemplateInsightsException,
+    1752041: DuplicateOnboardingRequestException,
+    2388012: PhoneMigrationException,
+    2388019: TemplateLimitExceededException,
+    2388039: TemplateStatusUnchangeableException,
+    2388040: TemplateCharacterLimitException,
+    2388047: TemplateHeaderFormatException,
+    2388072: TemplateBodyFormatException,
+    2388073: TemplateFooterFormatException,
+    2388091: PhoneMigrationException,
+    2388093: PhoneMigrationException,
+    2388103: PhoneMigrationException,
+    2388293: TemplateParameterRatioException,
+    2388299: TemplateEdgeParameterException,
+    2494100: MaintenanceModeException,
+    2593079: OboException,
+    2593085: OboException,
+    2593107: SyncRequestException,
+    2593108: SyncRequestException,
 }
 
 
@@ -342,6 +474,9 @@ def _details(data: dict) -> dict:
     ):
         if err.get(source) is not None:
             details[key] = err[source]
+    error_data = err.get("error_data")
+    if isinstance(error_data, dict) and error_data.get("details") is not None:
+        details["details"] = error_data["details"]
     return details
 
 

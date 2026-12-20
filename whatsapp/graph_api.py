@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Iterable
+from html import unescape as html_unescape
 from html.parser import HTMLParser
 
 import requests
@@ -102,6 +103,19 @@ def _extract_latest_from_tables(html: str) -> str | None:
     return None
 
 
+_LATEST_TEXT_RE = re.compile(
+    r"the\s+latest\s+graph\s+api\s+version\s+is\s*:?\s*v?(\d+\.\d+)", re.IGNORECASE
+)
+_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def _extract_latest_from_text(html: str) -> str | None:
+    """Parse e.g. ``The latest Graph API version is: v27.0`` from page text."""
+    text = html_unescape(_TAG_RE.sub(" ", html))
+    match = _LATEST_TEXT_RE.search(text)
+    return f"v{match.group(1)}" if match else None
+
+
 def _extract_versions(text: str) -> list[str]:
     return sorted(set(_VERSION_RE.findall(text)), key=_version_sort_key, reverse=True)
 
@@ -113,7 +127,9 @@ def _fetch_latest_from_url(url: str, timeout: float) -> str | None:
         headers={"User-Agent": "whatsapp-python/graph-api-version-check"},
     )
     response.raise_for_status()
-    labeled = _extract_latest_from_tables(response.text)
+    labeled = _extract_latest_from_text(response.text) or _extract_latest_from_tables(
+        response.text
+    )
     if labeled:
         return labeled
     versions = _extract_versions(response.text)

@@ -7,6 +7,11 @@ import logging
 from .._http import async_session
 from ..errors import Handle
 from ..ext._helpers import resolve_sender
+from ..ext._management import (
+    build_template_body,
+    delete_template_params,
+    validate_profile_fields,
+)
 
 _log = logging.getLogger("whatsapp")
 
@@ -43,13 +48,26 @@ async def list_templates(
     status: str | None = None,
     name: str | None = None,
     after: str | None = None,
+    *,
+    before: str | None = None,
+    fields: str | None = None,
 ) -> dict:
     """List message templates of the WhatsApp Business Account.
+
+    ``fields`` (e.g. ``"name,status"``) and the ``before``/``after`` paging
+    cursors are standard Graph API parameters; ``name`` is a documented filter.
 
     REFERENCE: https://developers.facebook.com/docs/whatsapp/business-management-api/message-templates
     """
     waba = _waba(self)
-    params = {"limit": limit, "status": status, "name": name, "after": after}
+    params = {
+        "limit": limit,
+        "status": status,
+        "name": name,
+        "after": after,
+        "before": before,
+        "fields": fields,
+    }
     params = {k: v for k, v in params.items() if v is not None}
     return await _graph(self, "GET", f"{self.base_url}/{waba}/message_templates", params=params)
 
@@ -59,36 +77,52 @@ async def create_template(
     name: str,
     category: str,
     language: str,
-    components: list,
+    components: list | None = None,
     allow_category_change: bool | None = None,
+    *,
+    parameter_format: str | None = None,
+    message_send_ttl_seconds: int | None = None,
+    sub_category: str | None = None,
+    library_template_name: str | None = None,
+    library_template_button_inputs: list | None = None,
+    library_template_body_inputs: dict | None = None,
 ) -> dict:
     """Create a message template (submitted to Meta for review).
 
-    REFERENCE: https://developers.facebook.com/docs/whatsapp/business-management-api/message-templates
+    ``components`` may be omitted when using ``library_template_name``.
+    ``parameter_format`` is ``"NAMED"`` or ``"POSITIONAL"``.
+
+    REFERENCE: https://developers.facebook.com/docs/graph-api/reference/whats-app-business-account/message_templates/
     """
     waba = _waba(self)
-    body: dict = {
-        "name": name,
-        "category": category,
-        "language": language,
-        "components": components,
-    }
-    if allow_category_change is not None:
-        body["allow_category_change"] = allow_category_change
+    body = build_template_body(
+        name, category, language, components, allow_category_change,
+        parameter_format=parameter_format,
+        message_send_ttl_seconds=message_send_ttl_seconds,
+        sub_category=sub_category,
+        library_template_name=library_template_name,
+        library_template_button_inputs=library_template_button_inputs,
+        library_template_body_inputs=library_template_body_inputs,
+    )
     _log.info("Creating template %s", name)
     return await _graph(self, "POST", f"{self.base_url}/{waba}/message_templates", json=body)
 
 
-async def delete_template(self, name: str, hsm_id: str | None = None) -> dict:
-    """Delete a message template by name (optionally a single hsm_id).
+async def delete_template(
+    self,
+    name: str | None = None,
+    hsm_id: str | None = None,
+    *,
+    hsm_ids: list | None = None,
+) -> dict:
+    """Delete a message template by name (optionally a single hsm_id), or in
+    bulk with ``hsm_ids`` (max 100, mutually exclusive with name/hsm_id).
 
-    REFERENCE: https://developers.facebook.com/docs/whatsapp/business-management-api/message-templates
+    REFERENCE: https://developers.facebook.com/docs/graph-api/reference/whats-app-business-account/message_templates/
     """
     waba = _waba(self)
-    params = {"name": name}
-    if hsm_id is not None:
-        params["hsm_id"] = hsm_id
-    _log.info("Deleting template %s", name)
+    params = delete_template_params(name, hsm_id, hsm_ids)
+    _log.info("Deleting template %s", name or hsm_ids)
     return await _graph(self, "DELETE", f"{self.base_url}/{waba}/message_templates", params=params)
 
 
@@ -111,6 +145,7 @@ async def update_business_profile(self, sender=None, **fields) -> dict:
     """
     if not fields:
         raise ValueError("update_business_profile requires at least one field")
+    validate_profile_fields(fields)
     phone_id = resolve_sender(self, sender)
     body = {"messaging_product": "whatsapp", **fields}
     return await _graph(

@@ -7,6 +7,7 @@ from functools import cached_property
 from typing import Any
 
 from ._http import async_session, sync_post
+from ._payloads_common import addressing
 from .errors import Handle
 
 _log = logging.getLogger("whatsapp")
@@ -32,6 +33,7 @@ class _MessageBase:
         content: str = "",
         to: str = "",
         rec_type: str = "individual",
+        recipient: str | None = None,
     ):
         data = data or {}
         self.instance = instance
@@ -49,7 +51,7 @@ class _MessageBase:
         except Exception:
             self.type = "text"
         try:
-            self.to = to if to != "" else instance.get_mobile(data)
+            self.to = (to if to != "" else instance.get_mobile(data)) or ""
         except Exception:
             self.to = to
         try:
@@ -57,7 +59,7 @@ class _MessageBase:
         except Exception:
             self.sender = self.to
         try:
-            self.content = content if content != "" else instance.get_message(data)
+            self.content = (content if content != "" else instance.get_message(data)) or ""
         except Exception:
             self.content = content
         try:
@@ -65,12 +67,41 @@ class _MessageBase:
         except Exception:
             self.name = None
 
+        self.user_id = self._safe("get_user_id")
+        self.username = self._safe("get_username")
+        self.group_id = self._safe("get_group_id")
+        self.phone_number_id = self._safe("get_phone_number_id")
+        self.recipient = recipient or None
+
         getter = _MEDIA_TYPES.get(self.type)
         if getter:
             try:
                 setattr(self, self.type, getattr(instance, getter)(data))
             except Exception:
                 setattr(self, self.type, None)
+
+    def _safe(self, name: str):
+        try:
+            return getattr(self.instance, name)(self.data)
+        except Exception:
+            return None
+
+    def _inbound_url(self) -> str:
+        """Messages endpoint of the number that received this message."""
+        if self.phone_number_id:
+            return (
+                f"https://graph.facebook.com/{self.instance.LATEST}"
+                f"/{self.phone_number_id}/messages"
+            )
+        return self.url
+
+    def _addr(self, phone: str | None) -> dict:
+        """``to`` / ``recipient`` fields; group replies go to the group id."""
+        if self.group_id:
+            return addressing(self.group_id, recipient_type="group")
+        return addressing(
+            phone or None, self.recipient or self.user_id, recipient_type=self.rec
+        )
 
     @cached_property
     def parsed(self):
@@ -87,8 +118,7 @@ class _MessageBase:
     def _reply_payload(self, reply_text: str, preview_url: bool) -> dict:
         return {
             "messaging_product": "whatsapp",
-            "recipient_type": "individual",
-            "to": str(self.instance.get_author(self.data)),
+            **self._addr(self.instance.get_author(self.data) or self.to),
             "type": "text",
             "context": {"message_id": self.id},
             "text": {"preview_url": preview_url, "body": reply_text},
@@ -114,8 +144,7 @@ class _MessageBase:
         url = f"https://graph.facebook.com/{self.instance.LATEST}/{phone_id}/messages"
         data = {
             "messaging_product": "whatsapp",
-            "recipient_type": self.rec,
-            "to": self.to,
+            **self._addr(self.to),
             "type": "text",
         }
         return url, data
@@ -123,8 +152,7 @@ class _MessageBase:
     def _react_payload(self, emoji: str) -> dict:
         return {
             "messaging_product": "whatsapp",
-            "recipient_type": "individual",
-            "to": self.to,
+            **self._addr(self.to or self.instance.get_author(self.data)),
             "type": "reaction",
             "reaction": {"message_id": self.id, "emoji": emoji},
         }
@@ -142,11 +170,11 @@ class Message(_MessageBase):
         if self.data == {}:
             return {"error": "No data provided"}
         _log.info(f"Replying to {self.id}")
-        return self._post(self.url, self._reply_payload(reply_text, preview_url))
+        return self._post(self._inbound_url(), self._reply_payload(reply_text, preview_url))
 
     def mark_as_read(self, typing: bool = False) -> dict:
         """Mark this inbound message as read (optionally showing typing)."""
-        return self._post(self.url, self._read_payload(typing))
+        return self._post(self._inbound_url(), self._read_payload(typing))
 
     def show_typing(self) -> dict:
         """Mark as read and show a typing indicator while preparing a reply."""
@@ -160,7 +188,7 @@ class Message(_MessageBase):
 
     def react(self, emoji: str) -> dict:
         _log.info(f"Reacting to {self.id}")
-        return self._post(self.url, self._react_payload(emoji))
+        return self._post(self._inbound_url(), self._react_payload(emoji))
 
 
 class AsyncMessage(_MessageBase):
@@ -178,11 +206,11 @@ class AsyncMessage(_MessageBase):
         if self.data == {}:
             return {"error": "No data provided"}
         _log.info(f"Replying to {self.id}")
-        return await self._post(self.url, self._reply_payload(reply_text, preview_url))
+        return await self._post(self._inbound_url(), self._reply_payload(reply_text, preview_url))
 
     async def mark_as_read(self, typing: bool = False) -> dict:
         """Mark this inbound message as read (optionally showing typing)."""
-        return await self._post(self.url, self._read_payload(typing))
+        return await self._post(self._inbound_url(), self._read_payload(typing))
 
     async def show_typing(self) -> dict:
         """Mark as read and show a typing indicator while preparing a reply."""
@@ -196,4 +224,4 @@ class AsyncMessage(_MessageBase):
 
     async def react(self, emoji: str) -> dict:
         _log.info(f"Reacting to {self.id}")
-        return await self._post(self.url, self._react_payload(emoji))
+        return await self._post(self._inbound_url(), self._react_payload(emoji))

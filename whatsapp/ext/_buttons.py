@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 from .. import _payloads_interactive as P
@@ -21,29 +22,43 @@ def create_button(self, button: dict[Any, Any]) -> dict[Any, Any]:
 
 
 def send_button(
-    self, button: dict[Any, Any], recipient_id: str, sender=None
+    self,
+    button: dict[Any, Any],
+    recipient_id: str = "",
+    sender=None,
+    *,
+    recipient: str | None = None,
+    recipient_type: str = "individual",
 ) -> dict[Any, Any]:
     """
-    Sends an interactive buttons message to a WhatsApp user
+    Sends an interactive list message to a WhatsApp user
 
     Args:
-        button[dict]: A dictionary containing the button data(rows-title may not exceed 20 characters)
+        button[dict]: A dictionary containing the list data. Limits (Meta docs): action.button label 20
+            characters, up to 10 sections / 10 rows in total, row title 24, row description 72,
+            row id 200, section title 24, header 60, body 4096, footer 60
         recipient_id[str]: Phone number of the user with country code wihout +
+        recipient[str]: Optional BSUID, used when recipient_id is empty
+        recipient_type[str]: "individual" (default) or "group"
 
     check https://github.com/Neurotech-HQ/whatsapp#sending-interactive-reply-buttons for an example.
     """
-    payload = {
-        "messaging_product": "whatsapp",
-        "to": recipient_id,
-        "type": "interactive",
-        "interactive": self.create_button(button),
-    }
+    payload = P.build_button(
+        button, recipient_id, recipient=recipient, recipient_type=recipient_type
+    )
+    payload["interactive"] = self.create_button(button)
     _log.info("Sending buttons")
     return sync_post_json(self, messages_url(self, sender), payload)
 
 
 def send_reply_button(
-    self, button: dict[Any, Any], recipient_id: str, sender=None
+    self,
+    button: dict[Any, Any],
+    recipient_id: str = "",
+    sender=None,
+    *,
+    recipient: str | None = None,
+    recipient_type: str = "individual",
 ) -> dict[Any, Any]:
     """
     Sends an interactive reply buttons[menu] message to a WhatsApp user
@@ -51,11 +66,16 @@ def send_reply_button(
     Args:
         button[dict]: A dictionary containing the button data
         recipient_id[str]: Phone number of the user with country code wihout +
+        recipient[str]: Optional BSUID, used when recipient_id is empty
+        recipient_type[str]: "individual" (default) or "group"
 
     Note:
-        The maximum number of buttons is 3, more than 3 buttons will rise an error.
+        1 to 3 buttons are required (title max 20 characters, titles and ids unique);
+        otherwise ValueError is raised before any request.
     """
-    payload = P.build_reply_button(button, recipient_id)
+    payload = P.build_reply_button(
+        button, recipient_id, recipient=recipient, recipient_type=recipient_type
+    )
     return sync_post_json(self, messages_url(self, sender), payload)
 
 
@@ -64,29 +84,47 @@ def send_cta_url(
     body: str,
     display_text: str,
     url: str,
-    recipient_id: str,
-    header: str | None = None,
-    footer: str | None = None,
+    recipient_id: str = "",
+    header: str | Mapping[str, Any] | None = None,
+    footer: str | Mapping[str, Any] | None = None,
     sender=None,
+    *,
+    recipient: str | None = None,
+    recipient_type: str = "individual",
 ) -> dict[Any, Any]:
     """
     Sends an interactive Call-to-Action URL button message.
 
+    ``recipient_id`` may be empty when ``recipient`` (BSUID) is given. ``header`` may be a
+    string (text header) or a mapping passed through untouched, e.g.
+    ``{"type": "image", "image": {"link": "https://example.com/a.png"}}``
+    (documented header types: text, image, video, document).
+
     REFERENCE: https://developers.facebook.com/docs/whatsapp/cloud-api/messages/interactive-cta-url-messages
     """
-    payload = P.build_cta_url(body, display_text, url, recipient_id, header, footer)
+    payload = P.build_cta_url(body, display_text, url, recipient_id, header, footer,
+        recipient=recipient, recipient_type=recipient_type,
+    )
     _log.info("Sending CTA URL")
     return sync_post_json(self, messages_url(self, sender), payload)
 
 
 def send_location_request(
-    self, body: str, recipient_id: str, sender=None
+    self,
+    body: str,
+    recipient_id: str = "",
+    sender=None,
+    *,
+    recipient: str | None = None,
+    recipient_type: str = "individual",
 ) -> dict[Any, Any]:
     """
     Sends a location request message that prompts the user to share their location.
 
     REFERENCE: https://developers.facebook.com/docs/whatsapp/cloud-api/guides/send-messages/location-request-messages
     """
-    payload = P.build_location_request(body, recipient_id)
+    payload = P.build_location_request(
+        body, recipient_id, recipient=recipient, recipient_type=recipient_type
+    )
     _log.info("Sending location request")
     return sync_post_json(self, messages_url(self, sender), payload)
