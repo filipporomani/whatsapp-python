@@ -13,6 +13,9 @@
 - `download_media` refuses non-Meta URLs (`ValueError`) and only sends the access token to Meta-owned https hosts.
 - The file extension used by `download_media` is derived from the MIME type and sanitised.
 
+- An unknown `sender` key is now used as the phone number id itself; it used to fall back silently to the default number.
+- `Handle` always raises. A response that is not a Graph API error (for example an HTML 502 page) used to be returned as if the call had succeeded; it now raises `Handler`.
+
 ## Security fixes
 
 - Webhook signatures: set `app_secret` (or `WHATSAPP_APP_SECRET`) to verify `X-Hub-Signature-256`. Invalid signatures return 403.
@@ -21,7 +24,8 @@
 - Graph API calls have timeouts and retry on 429/503 with backoff.
 - The access token is never sent to third-party hosts.
 - Fixed a file-handle leak in media download.
-- Package logs use the `whatsapp` logger instead of the root logger.
+- Package logs use the `whatsapp` logger instead of the root logger, and never contain phone numbers or message contents.
+- The async client honours `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY` like the sync client (it ignored them before).
 
 ## New features
 
@@ -34,7 +38,11 @@
 - `close()` / `aclose()` and context managers (`with` / `async with`).
 - `timeout` and `max_retries` constructor arguments.
 - `py.typed` marker (PEP 561).
-- CI: `.github/workflows/tests.yml` runs pytest on Python 3.10–3.13.
+- Typed, additive views over payloads and responses: `InboundMessage`, `SendResult`, `Template`, `BusinessProfile`, `Contact` and the content classes in `whatsapp.models`, `Message.parsed`, `parse_templates`, `parse_business_profile`. Existing methods still return plain dicts.
+- Exceptions raised from Graph API errors now also carry `subcode`, `user_message`, `user_title` and `fbtrace_id` when Meta sends them.
+- `send_custom_json` no longer mutates the dict you pass in.
+- The sync and async senders share one set of payload builders, so they cannot drift apart.
+- CI: `.github/workflows/tests.yml` runs pytest on Python 3.10–3.13, plus a `lint` job (ruff and mypy; install with the `lint` extra).
 
 ## Upgrade checklist
 
