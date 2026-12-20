@@ -7,7 +7,8 @@ from typing import Any
 
 __all__ = [
     "StatusUpdate", "Contact", "TextContent", "MediaContent", "LocationContent",
-    "ReactionContent", "InteractiveReply", "InboundMessage", "SendResult",
+    "ReactionContent", "InteractiveReply", "ButtonContent", "OrderContent",
+    "SystemContent", "ReferralContent", "InboundMessage", "SendResult",
     "Template", "BusinessProfile", "parse_templates", "parse_business_profile",
 ]
 
@@ -23,10 +24,18 @@ class StatusUpdate:
     conversation: dict[str, Any] | None = None
     pricing: dict[str, Any] | None = None
     errors: list[dict[str, Any]] = field(default_factory=list)
+    recipient_user_id: str | None = None
+    recipient_parent_user_id: str | None = None
+    recipient_type: str | None = None
+    recipient_participant_id: str | None = None
+    recipient_participant_user_id: str | None = None
+    group_id: str | None = None
+    biz_opaque_callback_data: str | None = None
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
 
     @classmethod
     def from_dict(cls, status: dict[str, Any]) -> StatusUpdate:
+        status = _d(status)
         return cls(
             id=str(status.get("id", "")),
             status=str(status.get("status", "")),
@@ -35,6 +44,13 @@ class StatusUpdate:
             conversation=status.get("conversation"),
             pricing=status.get("pricing"),
             errors=list(status.get("errors") or []),
+            recipient_user_id=status.get("recipient_user_id"),
+            recipient_parent_user_id=status.get("recipient_parent_user_id"),
+            recipient_type=status.get("recipient_type"),
+            recipient_participant_id=status.get("recipient_participant_id"),
+            recipient_participant_user_id=status.get("recipient_participant_user_id"),
+            group_id=status.get("group_id"),
+            biz_opaque_callback_data=status.get("biz_opaque_callback_data"),
             raw=status,
         )
 
@@ -51,11 +67,21 @@ def _d(x: Any) -> dict[str, Any]:
 class Contact:
     wa_id: str | None = None
     name: str | None = None
+    user_id: str | None = None
+    username: str | None = None
+    parent_user_id: str | None = None
 
     @classmethod
     def from_dict(cls, data: Any) -> Contact:
         data = _d(data)
-        return cls(wa_id=data.get("wa_id"), name=_d(data.get("profile")).get("name"))
+        profile = _d(data.get("profile"))
+        return cls(
+            wa_id=data.get("wa_id"),
+            name=profile.get("name"),
+            user_id=data.get("user_id"),
+            username=profile.get("username"),
+            parent_user_id=data.get("parent_user_id"),
+        )
 
 
 @dataclass(frozen=True)
@@ -75,6 +101,8 @@ class MediaContent:
     caption: str | None = None
     filename: str | None = None
     voice: bool = False
+    url: str | None = None
+    animated: bool | None = None
 
     @classmethod
     def from_dict(cls, data: Any) -> MediaContent:
@@ -86,6 +114,8 @@ class MediaContent:
             caption=data.get("caption"),
             filename=data.get("filename"),
             voice=bool(data.get("voice", False)),
+            url=data.get("url"),
+            animated=data.get("animated"),
         )
 
 
@@ -95,6 +125,7 @@ class LocationContent:
     longitude: float | None = None
     name: str | None = None
     address: str | None = None
+    url: str | None = None
 
     @classmethod
     def from_dict(cls, data: Any) -> LocationContent:
@@ -104,6 +135,7 @@ class LocationContent:
             longitude=data.get("longitude"),
             name=data.get("name"),
             address=data.get("address"),
+            url=data.get("url"),
         )
 
 
@@ -125,18 +157,106 @@ class InteractiveReply:
     title: str | None = None
     description: str | None = None
     payload_json: str | None = None
+    retailer_id: str | None = None
 
     @classmethod
     def from_dict(cls, data: Any) -> InteractiveReply:
         data = _d(data)
         kind = str(data.get("type", ""))
         inner = _d(data.get(kind))
+        retailer = inner.get("product_retailer_id") or inner.get("retailer_id")
         return cls(
             kind=kind,
-            id=inner.get("id"),
+            retailer_id=retailer,
+            id=inner.get("id") if kind != "product" else retailer,
             title=inner.get("title"),
             description=inner.get("description"),
             payload_json=inner.get("response_json"),
+        )
+
+
+@dataclass(frozen=True)
+class ButtonContent:
+    """Quick-reply button tap (``type: "button"``)."""
+
+    payload: str | None = None
+    text: str | None = None
+
+    @classmethod
+    def from_dict(cls, data: Any) -> ButtonContent:
+        data = _d(data)
+        return cls(payload=data.get("payload"), text=data.get("text"))
+
+
+@dataclass(frozen=True)
+class OrderContent:
+    catalog_id: str | None = None
+    text: str | None = None
+    product_items: list[dict[str, Any]] = field(default_factory=list)
+
+    @classmethod
+    def from_dict(cls, data: Any) -> OrderContent:
+        data = _d(data)
+        items = data.get("product_items")
+        return cls(
+            catalog_id=data.get("catalog_id"),
+            text=data.get("text"),
+            product_items=[i for i in items if isinstance(i, dict)]
+            if isinstance(items, list)
+            else [],
+        )
+
+
+@dataclass(frozen=True)
+class SystemContent:
+    body: str | None = None
+    type: str | None = None
+    new_wa_id: str | None = None
+    user_id: str | None = None
+    previous_user_id: str | None = None
+
+    @classmethod
+    def from_dict(cls, data: Any) -> SystemContent:
+        data = _d(data)
+        return cls(
+            body=data.get("body"),
+            type=data.get("type"),
+            new_wa_id=data.get("new_wa_id") or data.get("wa_id"),
+            user_id=data.get("user_id"),
+            previous_user_id=data.get("previous_user_id"),
+        )
+
+
+@dataclass(frozen=True)
+class ReferralContent:
+    source_url: str | None = None
+    source_id: str | None = None
+    source_type: str | None = None
+    body: str | None = None
+    headline: str | None = None
+    media_type: str | None = None
+    image_url: str | None = None
+    video_url: str | None = None
+    thumbnail_url: str | None = None
+    ctwa_clid: str | None = None
+    welcome_message: str | None = None
+
+    @classmethod
+    def from_dict(cls, data: Any) -> ReferralContent:
+        data = _d(data)
+        wm = data.get("welcome_message")
+        return cls(
+            source_url=data.get("source_url"),
+            source_id=data.get("source_id"),
+            source_type=data.get("source_type"),
+            body=data.get("body"),
+            headline=data.get("headline"),
+            media_type=data.get("media_type"),
+            image_url=data.get("image_url"),
+            video_url=data.get("video_url"),
+            thumbnail_url=data.get("thumbnail_url"),
+            ctwa_clid=data.get("ctwa_clid"),
+            welcome_message=_d(wm).get("text") if isinstance(wm, dict) else wm,
         )
 
 
@@ -160,6 +280,18 @@ class InboundMessage:
     reaction: ReactionContent | None = None
     interactive: InteractiveReply | None = None
     context_message_id: str | None = None
+    from_user_id: str | None = None
+    group_id: str | None = None
+    parent_user_id: str | None = None
+    button: ButtonContent | None = None
+    order: OrderContent | None = None
+    contacts: list[dict[str, Any]] | None = None
+    system: SystemContent | None = None
+    unsupported: dict[str, Any] | None = None
+    errors: list[dict[str, Any]] = field(default_factory=list)
+    referral: ReferralContent | None = None
+    forwarded: bool = False
+    frequently_forwarded: bool = False
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
 
     @classmethod
@@ -168,11 +300,18 @@ class InboundMessage:
     ) -> InboundMessage:
         m = _d(message)
         sender = m.get("from")
-        contact = None
-        for c in contacts or []:
-            if isinstance(c, dict) and (sender is None or c.get("wa_id") == sender):
-                contact = Contact.from_dict(c)
-                break
+        bsuid = m.get("from_user_id")
+        cl = [c for c in contacts or [] if isinstance(c, dict)] if isinstance(
+            contacts, list
+        ) else []
+        found = [c for c in cl if sender and c.get("wa_id") == sender]
+        if not found and bsuid:
+            found = [c for c in cl if c.get("user_id") == bsuid]
+        if not found and len(cl) == 1:
+            found = cl
+        if not found and sender is None and bsuid is None and cl:
+            found = cl[:1]
+        contact = Contact.from_dict(found[0]) if found else None
         mtype = str(m.get("type", ""))
         kw: dict[str, Any] = {}
         if mtype == "text":
@@ -185,13 +324,35 @@ class InboundMessage:
             kw["reaction"] = ReactionContent.from_dict(m.get("reaction"))
         elif mtype == "interactive":
             kw["interactive"] = InteractiveReply.from_dict(m.get("interactive"))
+        elif mtype == "button":
+            kw["button"] = ButtonContent.from_dict(m.get("button"))
+        elif mtype == "order":
+            kw["order"] = OrderContent.from_dict(m.get("order"))
+        elif mtype == "contacts":
+            cs = m.get("contacts")
+            kw["contacts"] = [c for c in cs if isinstance(c, dict)] if isinstance(cs, list) else []
+        elif mtype == "system":
+            kw["system"] = SystemContent.from_dict(m.get("system"))
+        elif mtype == "unsupported":
+            kw["unsupported"] = _d(m.get("unsupported"))
+        errs = m.get("errors")
+        if isinstance(errs, list):
+            kw["errors"] = [e for e in errs if isinstance(e, dict)]
+        if isinstance(m.get("referral"), dict):
+            kw["referral"] = ReferralContent.from_dict(m["referral"])
+        ctx = _d(m.get("context"))
         return cls(
             id=str(m.get("id", "")),
             from_=sender,
             timestamp=m.get("timestamp"),
             type=mtype,
             contact=contact,
-            context_message_id=_d(m.get("context")).get("id"),
+            context_message_id=ctx.get("id"),
+            from_user_id=bsuid,
+            group_id=m.get("group_id"),
+            parent_user_id=m.get("from_parent_user_id"),
+            forwarded=bool(ctx.get("forwarded", False)),
+            frequently_forwarded=bool(ctx.get("frequently_forwarded", False)),
             raw=m,
             **kw,
         )

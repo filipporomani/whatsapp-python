@@ -7,8 +7,8 @@ name = "whatsapp-python"
 authors = [{ name = "Filippo Romani", email = "mail@filipporomani.it" }]
 description = "Python client for the WhatsApp Cloud API (Meta Graph API): send messages, media, templates, Flows, and handle webhooks."
 readme = "README.md"
-license = "AGPL-3.0-only"
-license-files = ["LICENSE"]
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.10"
 keywords = [
     "whatsapp",
@@ -30,7 +30,7 @@ classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Intended Audience :: Telecommunications Industry",
-    "License :: OSI Approved :: GNU Affero General Public License v3",
+    "License :: OSI Approved :: Apache Software License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",

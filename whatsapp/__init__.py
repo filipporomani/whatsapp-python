@@ -72,6 +72,9 @@ from .async_ext._media import (
     download_media as async_download_media,
 )
 from .async_ext._media import (
+    get_media as async_get_media,
+)
+from .async_ext._media import (
     query_media_url as async_query_media_url,
 )
 from .async_ext._media import (
@@ -119,6 +122,9 @@ from .async_ext._static import (
     get_document as async_get_document,
 )
 from .async_ext._static import (
+    get_group_id as async_get_group_id,
+)
+from .async_ext._static import (
     get_image as async_get_image,
 )
 from .async_ext._static import (
@@ -146,10 +152,22 @@ from .async_ext._static import (
     get_name as async_get_name,
 )
 from .async_ext._static import (
+    get_parent_user_id as async_get_parent_user_id,
+)
+from .async_ext._static import (
+    get_phone_number_id as async_get_phone_number_id,
+)
+from .async_ext._static import (
     get_reaction as async_get_reaction,
 )
 from .async_ext._static import (
     get_sticker as async_get_sticker,
+)
+from .async_ext._static import (
+    get_user_id as async_get_user_id,
+)
+from .async_ext._static import (
+    get_username as async_get_username,
 )
 from .async_ext._static import (
     get_video as async_get_video,
@@ -181,7 +199,13 @@ from .ext._management import (
     list_templates,
     update_business_profile,
 )
-from .ext._media import delete_media, download_media, query_media_url, upload_media
+from .ext._media import (
+    delete_media,
+    download_media,
+    get_media,
+    query_media_url,
+    upload_media,
+)
 from .ext._message import send_template
 from .ext._property import authorized
 from .ext._send_media import (
@@ -199,6 +223,7 @@ from .ext._static import (
     get_author,
     get_delivery,
     get_document,
+    get_group_id,
     get_image,
     get_interactive_response,
     get_location,
@@ -208,8 +233,12 @@ from .ext._static import (
     get_message_type,
     get_mobile,
     get_name,
+    get_parent_user_id,
+    get_phone_number_id,
     get_reaction,
     get_sticker,
+    get_user_id,
+    get_username,
     get_video,
     is_message,
 )
@@ -441,6 +470,11 @@ class WhatsApp:
     get_reaction = staticmethod(get_reaction)
     changed_field = staticmethod(changed_field)
     get_author = staticmethod(get_author)
+    get_group_id = staticmethod(get_group_id)
+    get_parent_user_id = staticmethod(get_parent_user_id)
+    get_phone_number_id = staticmethod(get_phone_number_id)
+    get_user_id = staticmethod(get_user_id)
+    get_username = staticmethod(get_username)
 
     send_button = send_button
     create_button = create_button
@@ -463,6 +497,7 @@ class WhatsApp:
     query_media_url = query_media_url
     download_media = download_media
     delete_media = delete_media
+    get_media = get_media
     send_template = send_template
     send_custom_json = send_custom_json
     send_contacts = send_contacts
@@ -588,6 +623,11 @@ class AsyncWhatsApp(WhatsApp):
     get_reaction = staticmethod(async_get_reaction)
     changed_field = staticmethod(async_changed_field)
     get_author = staticmethod(async_get_author)
+    get_group_id = staticmethod(async_get_group_id)
+    get_parent_user_id = staticmethod(async_get_parent_user_id)
+    get_phone_number_id = staticmethod(async_get_phone_number_id)
+    get_user_id = staticmethod(async_get_user_id)
+    get_username = staticmethod(async_get_username)
 
     send_button = async_send_button
     create_button = async_create_button
@@ -610,6 +650,7 @@ class AsyncWhatsApp(WhatsApp):
     query_media_url = async_query_media_url
     download_media = async_download_media
     delete_media = async_delete_media
+    get_media = async_get_media
     send_template = async_send_template
     send_custom_json = async_send_custom_json
     send_contacts = async_send_contacts

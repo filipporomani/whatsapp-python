@@ -1,6 +1,30 @@
 from typing import Any
 
 
+def _value(data: Any) -> dict:
+    try:
+        v = data["entry"][0]["changes"][0]["value"]
+    except (KeyError, IndexError, TypeError):
+        return {}
+    return v if isinstance(v, dict) else {}
+
+
+def _msg(data: Any) -> dict:
+    try:
+        m = _value(data)["messages"][0]
+    except (KeyError, IndexError, TypeError):
+        return {}
+    return m if isinstance(m, dict) else {}
+
+
+def _contact(data: Any) -> dict:
+    try:
+        c = _value(data)["contacts"][0]
+    except (KeyError, IndexError, TypeError):
+        return {}
+    return c if isinstance(c, dict) else {}
+
+
 @staticmethod
 def is_message(data: dict[Any, Any]) -> bool:
     """is_message checks if the data received from the webhook is a message.
@@ -15,7 +39,7 @@ def is_message(data: dict[Any, Any]) -> bool:
         value = data["entry"][0]["changes"][0]["value"]
     except (KeyError, IndexError, TypeError):
         return False
-    return "messages" in value
+    return isinstance(value, dict) and "messages" in value
 
 
 @staticmethod
@@ -33,9 +57,7 @@ def get_mobile(data: dict[Any, Any]) -> str | None:
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> mobile = whatsapp.get_mobile(data)
     """
-    data = data["entry"][0]["changes"][0]["value"]
-    if "contacts" in data:
-        return data["contacts"][0]["wa_id"]
+    return _contact(data).get("wa_id")
 
 
 @staticmethod
@@ -52,9 +74,8 @@ def get_name(data: dict[Any, Any]) -> str | None:
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> mobile = whatsapp.get_name(data)
     """
-    contact = data["entry"][0]["changes"][0]["value"]
-    if contact:
-        return contact["contacts"][0]["profile"]["name"]
+    profile = _contact(data).get("profile")
+    return profile.get("name") if isinstance(profile, dict) else None
 
 
 @staticmethod
@@ -71,9 +92,8 @@ def get_message(data: dict[Any, Any]) -> str | None:
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> message = message.get_message(data)
     """
-    data = data["entry"][0]["changes"][0]["value"]
-    if "messages" in data:
-        return data["messages"][0]["text"]["body"]
+    text = _msg(data).get("text")
+    return text.get("body") if isinstance(text, dict) else None
 
 
 @staticmethod
@@ -90,9 +110,7 @@ def get_message_id(data: dict[Any, Any]) -> str | None:
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> message_id = whatsapp.get_message_id(data)
     """
-    data = data["entry"][0]["changes"][0]["value"]
-    if "messages" in data:
-        return data["messages"][0]["id"]
+    return _msg(data).get("id")
 
 
 @staticmethod
@@ -109,9 +127,7 @@ def get_message_timestamp(data: dict[Any, Any]) -> str | None:
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> whatsapp.get_message_timestamp(data)
     """
-    data = data["entry"][0]["changes"][0]["value"]
-    if "messages" in data:
-        return data["messages"][0]["timestamp"]
+    return _msg(data).get("timestamp")
 
 
 @staticmethod
@@ -132,10 +148,7 @@ def get_interactive_response(data: dict[Any, Any]) -> dict | None:
         >>> message_id = response[interactive_type]["id"]
         >>> message_text = response[interactive_type]["title"]
     """
-    data = data["entry"][0]["changes"][0]["value"]
-    if "messages" in data:
-        if "interactive" in data["messages"][0]:
-            return data["messages"][0]["interactive"]
+    return _msg(data).get("interactive")
 
 
 @staticmethod
@@ -154,10 +167,7 @@ def get_location(data: dict[Any, Any]) -> dict | None:
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> whatsapp.get_location(data)
     """
-    data = data["entry"][0]["changes"][0]["value"]
-    if "messages" in data:
-        if "location" in data["messages"][0]:
-            return data["messages"][0]["location"]
+    return _msg(data).get("location")
 
 
 @staticmethod
@@ -175,10 +185,7 @@ def get_image(data: dict[Any, Any]) -> dict | None:
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> image_id = whatsapp.get_image(data)
     """
-    data = data["entry"][0]["changes"][0]["value"]
-    if "messages" in data:
-        if "image" in data["messages"][0]:
-            return data["messages"][0]["image"]
+    return _msg(data).get("image")
 
 
 @staticmethod
@@ -196,10 +203,7 @@ def get_sticker(data: dict[Any, Any]) -> dict | None:
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> sticker_id = whatsapp.get_sticker(data)
     """
-    data = data["entry"][0]["changes"][0]["value"]
-    if "messages" in data:
-        if "sticker" in data["messages"][0]:
-            return data["messages"][0]["sticker"]
+    return _msg(data).get("sticker")
 
 
 @staticmethod
@@ -217,10 +221,7 @@ def get_document(data: dict[Any, Any]) -> dict | None:
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> document_id = whatsapp.get_document(data)
     """
-    data = data["entry"][0]["changes"][0]["value"]
-    if "messages" in data:
-        if "document" in data["messages"][0]:
-            return data["messages"][0]["document"]
+    return _msg(data).get("document")
 
 
 @staticmethod
@@ -239,10 +240,7 @@ def get_audio(data: dict[Any, Any]) -> dict | None:
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> whatsapp.get_audio(data)
     """
-    data = data["entry"][0]["changes"][0]["value"]
-    if "messages" in data:
-        if "audio" in data["messages"][0]:
-            return data["messages"][0]["audio"]
+    return _msg(data).get("audio")
 
 
 @staticmethod
@@ -261,10 +259,7 @@ def get_video(data: dict[Any, Any]) -> dict | None:
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> whatsapp.get_video(data)
     """
-    data = data["entry"][0]["changes"][0]["value"]
-    if "messages" in data:
-        if "video" in data["messages"][0]:
-            return data["messages"][0]["video"]
+    return _msg(data).get("video")
 
 
 @staticmethod
@@ -284,24 +279,25 @@ def get_message_type(data: dict[Any, Any]) -> str | None:
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> whatsapp.get_message_type(data)
     """
-    data = data["entry"][0]["changes"][0]["value"]
-    if "messages" in data:
-        return data["messages"][0]["type"]
+    return _msg(data).get("type")
 
 
 @staticmethod
-def get_delivery(data: dict[Any, Any]) -> dict | None:
+def get_delivery(data: dict[Any, Any]) -> str | None:
     """
     Extracts the delivery status of the message from the data received from the webhook.
     Args:
         data [dict]: The data received from the webhook
 
     Returns:
-        dict: The delivery status of the message and message id of the message
+        str: The delivery status string (sent, delivered, read, failed, played),
+        or None when the payload carries no status. Use
+        :class:`whatsapp.models.StatusUpdate` for id, errors and pricing.
     """
-    data = data["entry"][0]["changes"][0]["value"]
-    if "statuses" in data:
-        return data["statuses"][0]["status"]
+    try:
+        return _value(data)["statuses"][0]["status"]
+    except (KeyError, IndexError, TypeError):
+        return None
 
 
 @staticmethod
@@ -328,10 +324,8 @@ def changed_field(data: dict[Any, Any]) -> str | None:
 
 @staticmethod
 def get_author(data: dict[Any, Any]) -> str | None:
-    try:
-        return data["entry"][0]["changes"][0]["value"]["messages"][0]["from"]
-    except Exception:
-        return None
+    """Phone number of the sender (``from``), or None (e.g. username users)."""
+    return _msg(data).get("from")
 
 
 @staticmethod
@@ -344,7 +338,36 @@ def get_reaction(data: dict[Any, Any]) -> dict | None:
     Returns:
         dict: Reaction details including message_id and emoji
     """
-    data = data["entry"][0]["changes"][0]["value"]
-    if "messages" in data:
-        if "reaction" in data["messages"][0]:
-            return data["messages"][0]["reaction"]
+    return _msg(data).get("reaction")
+
+
+@staticmethod
+def get_user_id(data: dict[Any, Any]) -> str | None:
+    """Business-scoped user id (BSUID) of the sender, or None."""
+    return _msg(data).get("from_user_id") or _contact(data).get("user_id")
+
+
+@staticmethod
+def get_username(data: dict[Any, Any]) -> str | None:
+    """Username of the sender when they adopted one, else None."""
+    profile = _contact(data).get("profile")
+    return profile.get("username") if isinstance(profile, dict) else None
+
+
+@staticmethod
+def get_parent_user_id(data: dict[Any, Any]) -> str | None:
+    """Parent BSUID of the sender (only when parent BSUIDs are enabled)."""
+    return _msg(data).get("from_parent_user_id") or _contact(data).get("parent_user_id")
+
+
+@staticmethod
+def get_phone_number_id(data: dict[Any, Any]) -> str | None:
+    """Business phone number id that received the event (``metadata``)."""
+    md = _value(data).get("metadata")
+    return md.get("phone_number_id") if isinstance(md, dict) else None
+
+
+@staticmethod
+def get_group_id(data: dict[Any, Any]) -> str | None:
+    """Group id when the message was sent in a group, else None."""
+    return _msg(data).get("group_id")

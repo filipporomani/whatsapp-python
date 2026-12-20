@@ -28,6 +28,24 @@ async def _invoke(handler, *args):
     return result
 
 
+def _event_key(kind: str, payload: dict) -> str | None:
+    """Stable de-duplication key for statuses (None = no dedupe)."""
+    try:
+        value = payload["entry"][0]["changes"][0]["value"]
+        if kind == "status":
+            st = value["statuses"][0]
+            sid, status = st.get("id"), st.get("status")
+            if not sid or not status:
+                return None
+            part = st.get("recipient_participant_id") or st.get("recipient_participant_user_id") or ""
+            return f"status:{sid}:{status}:{part}"
+        # Other fields (template status, quality updates, ...) have no stable
+        # id, and two identical events can both be legitimate: not de-duplicated.
+    except Exception:
+        return None
+    return None
+
+
 def build_router(client) -> APIRouter:
     router = APIRouter()
     path = client.webhook_path
@@ -79,13 +97,16 @@ def build_router(client) -> APIRouter:
                 if kind == "message":
                     msg = client.create_message(data=payload)
                     key = msg.id
-                    if store is not None and key is not None:
-                        fresh = store.begin(key)
-                        if inspect.isawaitable(fresh):
-                            fresh = await fresh
-                        if not fresh:
-                            key = None
-                            continue
+                else:
+                    key = _event_key(kind, payload)
+                if store is not None and key is not None:
+                    fresh = store.begin(key)
+                    if inspect.isawaitable(fresh):
+                        fresh = await fresh
+                    if not fresh:
+                        key = None
+                        continue
+                if kind == "message":
                     specific = client._type_handlers.get(msg.type)
                     if specific is not None:
                         await _invoke(specific, msg)

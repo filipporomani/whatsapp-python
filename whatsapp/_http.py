@@ -54,13 +54,26 @@ def _error_body(status: int, text: str) -> dict:
     return {"error": {"message": (text or "")[:300] or f"HTTP {status}", "code": status}}
 
 
-def _backoff(attempt: int, retry_after: str | None) -> float:
+DEFAULT_RETRY_BACKOFF = 0.5
+
+
+def _backoff(
+    attempt: int, retry_after: str | None, base: float = DEFAULT_RETRY_BACKOFF
+) -> float:
+    """Seconds to wait: ``Retry-After`` when valid, else ``base * 2**attempt``."""
     if retry_after:
         try:
-            return min(float(retry_after), _MAX_BACKOFF)
+            return max(0.0, min(float(retry_after), _MAX_BACKOFF))
         except ValueError:
             pass
-    return min(2.0**attempt * 0.5, _MAX_BACKOFF)
+    return min(2.0**attempt * base, _MAX_BACKOFF)
+
+
+def _backoff_base(client) -> float:
+    value = getattr(client, "retry_backoff", DEFAULT_RETRY_BACKOFF)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+        return DEFAULT_RETRY_BACKOFF
+    return float(value)
 
 
 def _settings(client) -> tuple[float, int]:
@@ -111,7 +124,9 @@ def sync_request(client, method: str, url: str, **kwargs: Any) -> SyncResponse:
             and attempt < retries
             and response.status_code in RETRY_STATUSES
         ):
-            delay = _backoff(attempt, response.headers.get("Retry-After"))
+            delay = _backoff(
+                attempt, response.headers.get("Retry-After"), _backoff_base(client)
+            )
             _log.warning(
                 "HTTP %s from Graph API, retrying in %.1fs", response.status_code, delay
             )
@@ -154,12 +169,13 @@ class AsyncResponse:
 
 
 class _RequestContext:
-    def __init__(self, session, method, url, kwargs, retries):
+    def __init__(self, session, method, url, kwargs, retries, backoff=DEFAULT_RETRY_BACKOFF):
         self._session = session
         self._method = method
         self._url = url
         self._kwargs = kwargs
         self._retries = retries
+        self._backoff = backoff
         self._response: aiohttp.ClientResponse | None = None
 
     async def __aenter__(self) -> AsyncResponse:
@@ -174,7 +190,9 @@ class _RequestContext:
                 and attempt < self._retries
                 and response.status in RETRY_STATUSES
             ):
-                delay = _backoff(attempt, response.headers.get("Retry-After"))
+                delay = _backoff(
+                    attempt, response.headers.get("Retry-After"), self._backoff
+                )
                 _log.warning(
                     "HTTP %s from Graph API, retrying in %.1fs", response.status, delay
                 )
@@ -192,12 +210,20 @@ class _RequestContext:
 
 
 class _RetrySession:
-    def __init__(self, session: aiohttp.ClientSession, retries: int):
+    def __init__(
+        self,
+        session: aiohttp.ClientSession,
+        retries: int,
+        backoff: float = DEFAULT_RETRY_BACKOFF,
+    ):
         self._session = session
         self._retries = retries
+        self._backoff = backoff
 
     def request(self, method: str, url: str, **kwargs: Any) -> _RequestContext:
-        return _RequestContext(self._session, method, url, kwargs, self._retries)
+        return _RequestContext(
+            self._session, method, url, kwargs, self._retries, self._backoff
+        )
 
     def post(self, url: str, **kwargs: Any) -> _RequestContext:
         return self.request("POST", url, **kwargs)
@@ -230,7 +256,7 @@ class _SessionContext:
             )
             holder = (loop, session)
             client._aio_session = holder
-        return _RetrySession(holder[1], retries)
+        return _RetrySession(holder[1], retries, _backoff_base(client))
 
     async def __aexit__(self, *exc_info: Any) -> bool:
         return False
