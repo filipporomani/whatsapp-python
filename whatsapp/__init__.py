@@ -4,15 +4,12 @@ Unofficial Python wrapper for the WhatsApp Cloud API.
 
 from __future__ import annotations
 
-import asyncio
 import logging
+import os
+import threading
 from typing import Any, Callable, Optional, Union
 
-import aiohttp
 import requests
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import PlainTextResponse
-from uvicorn import run as _run
 
 _log = logging.getLogger("whatsapp")
 
@@ -122,6 +119,24 @@ from .async_ext._static import (
     get_reaction as async_get_reaction,
     changed_field as async_changed_field,
 )
+from ._http import DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT, close_async_session
+from ._message import AsyncMessage, Message
+from ._webhook import MemoryDedupe
+from .constants import DEFAULT_GRAPH_API_VERSION
+from .ext._management import (
+    list_templates,
+    create_template,
+    delete_template,
+    get_business_profile,
+    update_business_profile,
+)
+from .async_ext._management import (
+    list_templates as async_list_templates,
+    create_template as async_create_template,
+    delete_template as async_delete_template,
+    get_business_profile as async_get_business_profile,
+    update_business_profile as async_update_business_profile,
+)
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -170,66 +185,113 @@ def _check_package_update(current_version: str) -> None:
         )
 
 
+
+
+def _friendly_import_error(name: str) -> ImportError:
+    return ImportError(
+        f'{name} is required for the webhook server: '
+        'pip install "whatsapp-python[server]"'
+    )
+
+
 class WhatsApp:
     def __init__(
         self,
         token: str = "",
         phone_number_id: Union[dict, str] = "",
         logger: bool = True,
-        update_check: bool = True,
+        update_check: bool = False,
         verify_token: str = "",
-        debug: bool = True,
-        version: str = "latest",
+        debug: bool = False,
+        version: str = DEFAULT_GRAPH_API_VERSION,
+        *,
+        app_secret: Optional[str] = None,
+        timeout: float = DEFAULT_TIMEOUT,
+        max_retries: int = DEFAULT_MAX_RETRIES,
+        business_account_id: Optional[str] = None,
+        webhook_path: str = "/",
+        dedupe: bool = True,
+        dedupe_size: int = 2048,
+        dedupe_store: Any = None,
     ):
         """
-        Initialize the WhatsApp Object
+        Initialize the WhatsApp object.
 
         Args:
-            token[str]: Token for the WhatsApp cloud API obtained from the Facebook developer portal
-            phone_number_id[dict]: Mapping of friendly keys to phone number IDs from the developer portal
-            logger[bool]: Whether to enable logging or not (default: True)
-            update_check[bool]: Whether to check PyPI for package updates
-            verify_token[str]: Verification token used by the webhook challenge
-            debug[bool]: Whether to keep debug logs enabled
-            version[str]: Graph API version (``\"latest\"`` or e.g. ``\"v27.0\"``)
+            token: Token for the WhatsApp Cloud API
+            phone_number_id: dict mapping friendly keys to phone number IDs,
+                e.g. ``{'main': '123456789'}``
+            logger: Enable package logging
+            update_check: Check PyPI for updates in a background thread
+            verify_token: Verification token used by the webhook challenge
+            debug: Enable debug logs
+            version: Graph API version (default pinned, or ``"latest"``)
+            app_secret: Meta app secret for webhook signatures
+                (falls back to ``WHATSAPP_APP_SECRET``)
+            timeout: HTTP timeout in seconds
+            max_retries: Retries on throttling responses
+            business_account_id: WhatsApp Business Account ID (templates/profile)
+            webhook_path: Path the webhook is served on
+            dedupe: Skip duplicate webhook deliveries
+            dedupe_size: Size of the in-memory dedupe store
+            dedupe_store: Custom store with ``begin(key)``/``discard(key)``
         """
-
         _log.addHandler(logging.NullHandler())
+        if logger is False:
+            _log.setLevel(logging.CRITICAL + 1)
+        elif debug:
+            _log.setLevel(logging.DEBUG)
+        else:
+            _log.setLevel(logging.INFO)
 
-        self.l = phone_number_id
-
-        if isinstance(phone_number_id, dict):
-            # use first phone number id as default
-            phone_number_id = phone_number_id[list(phone_number_id.keys())[0]]
-        elif phone_number_id == "":
-            _log.error("Phone number ID not provided")
-            raise ValueError("Phone number ID not provided but required")
-        elif isinstance(phone_number_id, str):
-            _log.critical(
-                "The phone number ID should be a dictionary of phone numbers and their IDs. Using strings is deprecated."
-            )
+        if not isinstance(phone_number_id, dict) or not phone_number_id:
+            _log.error("phone_number_id must be a non-empty dictionary")
             raise ValueError(
-                "Phone number ID should be a dictionary of phone numbers and their IDs"
+                "phone_number_id must be a non-empty dictionary mapping names "
+                "to phone number IDs, e.g. {'main': '123456789'}"
             )
-
-        self.VERSION = VERSION
-        self.LATEST = resolve_graph_api_version(version)
-
-        if update_check is True:
-            _check_package_update(self.VERSION)
-
-        if token == "":
+        if not token:
             _log.error("Token not provided")
             raise ValueError("Token not provided but required")
-        if phone_number_id == "":
-            _log.error("Phone number ID not provided")
+
+        self.l = phone_number_id
+        default_id = phone_number_id[next(iter(phone_number_id))]
+        if not default_id:
             raise ValueError("Phone number ID not provided but required")
 
+        self.VERSION = VERSION
+        if version == "latest":
+            self.LATEST = resolve_graph_api_version(version)
+        else:
+            self.LATEST = version or DEFAULT_GRAPH_API_VERSION
+
+        if update_check is True:
+            threading.Thread(
+                target=_check_package_update, args=(self.VERSION,), daemon=True
+            ).start()
+
         self.token = token
-        self.phone_number_id = phone_number_id
+        self.phone_number_id = default_id
         self.base_url = f"https://graph.facebook.com/{self.LATEST}"
-        self.url = f"{self.base_url}/{phone_number_id}/messages"
+        self.url = f"{self.base_url}/{default_id}/messages"
         self.verify_token = verify_token
+        self.timeout = timeout
+        self.max_retries = max_retries
+        self.app_secret = app_secret or os.environ.get("WHATSAPP_APP_SECRET") or None
+        self.business_account_id = business_account_id
+        self.webhook_path = webhook_path
+        if dedupe_store is not None:
+            self.dedupe_store = dedupe_store
+        elif dedupe:
+            self.dedupe_store = MemoryDedupe(dedupe_size)
+        else:
+            self.dedupe_store = None
+        self._type_handlers: dict = {}
+        self.status_handler: Optional[Callable[..., Any]] = None
+        self._session = None
+        self._aio_session = None
+        self._app = None
+        self._router = None
 
         async def base(*args):
             pass
@@ -241,59 +303,31 @@ class WhatsApp:
             "Content-Type": "application/json",
             "Authorization": f"Bearer {self.token}",
         }
-        # Scope logging to this package — never call logging.disable() globally.
-        if logger is False:
-            _log.setLevel(logging.CRITICAL + 1)
-        elif debug is False:
-            _log.setLevel(logging.INFO)
-        else:
-            _log.setLevel(logging.DEBUG)
 
-        self.app = FastAPI()
+        if not self.app_secret:
+            _log.warning(
+                "No app_secret configured: webhook signature verification disabled"
+            )
 
-        # Verification handler has 1 argument: challenge (str | bool): str if verification is successful, False if not
-
-        @self.app.get("/")
-        async def verify_endpoint(r: Request):
-            if r.query_params.get("hub.verify_token") == self.verify_token:
-                _log.debug("Webhook verified successfully")
-                challenge = r.query_params.get("hub.challenge") or ""
-                await self.verification_handler(challenge)
-                await self.other_handler(challenge)
-                # Meta expects the raw challenge body, not a JSON number.
-                return PlainTextResponse(content=str(challenge))
-            _log.error("Webhook Verification failed - token mismatch")
-            await self.verification_handler(False)
-            await self.other_handler(False)
-            return {"success": False}
-
-        @self.app.post("/")
-        async def hook(r: Request):
+    @property
+    def router(self):
+        if self._router is None:
             try:
-                # Handle Webhook Subscriptions
-                data = await r.json()
-                if data is None:
-                    return {"success": False}
-                # Avoid logging raw webhook payloads — they contain phone numbers
-                # and message content that CodeQL treats as sensitive clear-text data.
-                _log.debug("Received webhook payload")
+                from ._server import build_router
+            except ImportError as exc:
+                raise _friendly_import_error("fastapi") from exc
+            self._router = build_router(self)
+        return self._router
 
-                changed = self.changed_field(data)
-                if changed == "messages":
-                    new_message = self.is_message(data)
-                    if new_message:
-                        msg = self.create_message(data=data)
-                        await self.message_handler(msg)
-                        await self.other_handler(msg)
-                    else:
-                        # Delivery/read status updates (no inbound message body).
-                        await self.other_handler(data)
-                return {"success": True}
-            except Exception as e:
-                _log.error("Error parsing message: %s", e)
-                raise HTTPException(
-                    status_code=500, detail={"success": False, "error": str(e)}
-                )
+    @property
+    def app(self):
+        if self._app is None:
+            try:
+                from ._server import build_app
+            except ImportError as exc:
+                raise _friendly_import_error("fastapi") from exc
+            self._app = build_app(self)
+        return self._app
 
     # all the files starting with _ are imported here, and should not be imported directly.
 
@@ -342,47 +376,103 @@ class WhatsApp:
     send_contacts = send_contacts
     authorized = property(authorized)
 
-    def create_message(self, **kwargs) -> "Message":
-        """
-        Create a message object
+    list_templates = list_templates
+    create_template = create_template
+    delete_template = delete_template
+    get_business_profile = get_business_profile
+    update_business_profile = update_business_profile
 
-        Args:
-            data[dict]: The message data
-            content[str]: The message content
-            to[str]: The recipient
-            rec_type[str]: The recipient type (individual/group)
-        """
+    def create_message(self, **kwargs) -> "Message":
+        """Create a message object (data, content, to, rec_type)."""
         return Message(**kwargs, instance=self)
 
-    def on_message(self, handler: Callable[..., Any]):
-        """
-        Set the handler for incoming messages
+    def _register(self, attr: str, handler):
+        def deco(fn):
+            setattr(self, attr, fn)
+            return fn
 
-        Args:
-            handler[function]: The handler function
-        """
-        self.message_handler = handler
+        return deco if handler is None else deco(handler)
 
-    def on_event(self, handler: Callable[..., Any]):
-        """
-        Set the handler for other events
+    def on_message(self, handler: Optional[Callable[..., Any]] = None):
+        """Set the handler for incoming messages (usable as decorator)."""
+        return self._register("message_handler", handler)
 
-        Args:
-            handler[function]: The handler function
-        """
-        self.other_handler = handler
+    def on_event(self, handler: Optional[Callable[..., Any]] = None):
+        """Set the handler for other events (usable as decorator)."""
+        return self._register("other_handler", handler)
 
-    def on_verification(self, handler: Callable[..., Any]):
-        """
-        Set the handler for verification
+    def on_verification(self, handler: Optional[Callable[..., Any]] = None):
+        """Set the handler for verification (usable as decorator)."""
+        return self._register("verification_handler", handler)
 
-        Args:
-            handler[function]: The handler function
-        """
-        self.verification_handler = handler
+    def on_status(self, handler: Optional[Callable[..., Any]] = None):
+        """Set the handler for delivery/read status updates."""
+        return self._register("status_handler", handler)
+
+    def on_message_type(self, *types: str):
+        """Decorator registering a handler for specific message types."""
+
+        def deco(fn):
+            for t in types:
+                self._type_handlers[t] = fn
+            return fn
+
+        return deco
+
+    def on_text(self, handler=None):
+        d = self.on_message_type("text")
+        return d if handler is None else d(handler)
+
+    def on_image(self, handler=None):
+        d = self.on_message_type("image")
+        return d if handler is None else d(handler)
+
+    def on_video(self, handler=None):
+        d = self.on_message_type("video")
+        return d if handler is None else d(handler)
+
+    def on_audio(self, handler=None):
+        d = self.on_message_type("audio")
+        return d if handler is None else d(handler)
+
+    def on_document(self, handler=None):
+        d = self.on_message_type("document")
+        return d if handler is None else d(handler)
+
+    def on_location(self, handler=None):
+        d = self.on_message_type("location")
+        return d if handler is None else d(handler)
+
+    def on_sticker(self, handler=None):
+        d = self.on_message_type("sticker")
+        return d if handler is None else d(handler)
+
+    def on_reaction(self, handler=None):
+        d = self.on_message_type("reaction")
+        return d if handler is None else d(handler)
+
+    def on_interactive(self, handler=None):
+        d = self.on_message_type("interactive")
+        return d if handler is None else d(handler)
 
     def run(self, host: str = "localhost", port: int = 5000, **options):
-        _run(self.app, host=host, port=port, **options)
+        try:
+            import uvicorn
+        except ImportError as exc:
+            raise _friendly_import_error("uvicorn") from exc
+        uvicorn.run(self.app, host=host, port=port, **options)
+
+    def close(self) -> None:
+        if self._session is not None:
+            self._session.close()
+            self._session = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info):
+        self.close()
+        return False
 
 
 class AsyncWhatsApp(WhatsApp):
@@ -433,405 +523,26 @@ class AsyncWhatsApp(WhatsApp):
     send_contacts = async_send_contacts
     authorized = property(async_authorized)
 
+    list_templates = async_list_templates
+    create_template = async_create_template
+    delete_template = async_delete_template
+    get_business_profile = async_get_business_profile
+    update_business_profile = async_update_business_profile
+
     def handle(self, data: dict):
         return Handle(data)
 
     def create_message(self, **kwargs) -> "AsyncMessage":
-        """
-        Create an async message object
-
-        Args:
-            data[dict]: The message data
-            content[str]: The message content
-            to[str]: The recipient
-            rec_type[str]: The recipient type (individual/group)
-        """
+        """Create an async message object (data, content, to, rec_type)."""
         return AsyncMessage(**kwargs, instance=self)
 
+    async def aclose(self) -> None:
+        await close_async_session(self)
+        self.close()
 
-class Message:
-    # type: ignore
-    def __init__(
-        self,
-        id: Optional[str] = None,
-        data: Optional[dict] = None,
-        instance: Optional[WhatsApp] = None,
-        content: str = "",
-        to: str = "",
-        rec_type: str = "individual",
-    ):
-        data = data or {}
-        self.instance = instance
-        self.url = self.instance.url
-        self.headers = self.instance.headers
+    async def __aenter__(self):
+        return self
 
-        try:
-            self.id = instance.get_message_id(data)
-        except Exception:
-            self.id = id
-        try:
-            self.type = self.instance.get_message_type(data)
-        except Exception:
-            self.type = "text"
-        self.data = data
-        self.rec = rec_type
-
-        try:
-            self.to = to if to != "" else self.instance.get_mobile(data)
-        except Exception:
-            self.to = to
-
-        try:
-            self.sender = self.instance.get_author(data) or self.to
-        except Exception:
-            self.sender = self.to
-
-        try:
-            self.content = content if content != "" else self.instance.get_message(data)
-        except Exception:
-            self.content = content
-        try:
-            self.name = self.instance.get_name(data)
-        except Exception:
-            self.name = None
-
-        if self.type == "image":
-            try:
-                self.image = self.instance.get_image(data)
-            except Exception:
-                self.image = None
-        if self.type == "sticker":
-            try:
-                self.sticker = self.instance.get_sticker(data)
-            except Exception:
-                self.sticker = None
-        elif self.type == "video":
-            try:
-                self.video = self.instance.get_video(data)
-            except Exception:
-                self.video = None
-        elif self.type == "audio":
-            try:
-                self.audio = self.instance.get_audio(data)
-            except Exception:
-                pass
-        elif self.type == "document":
-            try:
-                self.document = self.instance.get_document(data)
-            except Exception:
-                pass
-        elif self.type == "location":
-            try:
-                self.location = self.instance.get_location(data)
-            except Exception:
-                pass
-        elif self.type == "interactive":
-            try:
-                self.interactive = self.instance.get_interactive_response(data)
-            except Exception:
-                pass
-        elif self.type == "reaction":
-            try:
-                self.reaction = self.instance.get_reaction(data)
-            except Exception:
-                self.reaction = None
-
-    def reply(self, reply_text: str = "", preview_url: bool = True) -> dict:
-        if self.data == {}:
-            return {"error": "No data provided"}
-        author = self.instance.get_author(self.data)
-        payload = {
-            "messaging_product": "whatsapp",
-            "recipient_type": "individual",
-            "to": str(author),
-            "type": "text",
-            "context": {"message_id": self.id},
-            "text": {"preview_url": preview_url, "body": reply_text},
-        }
-        logging.info(f"Replying to {self.id}")
-        r = requests.post(self.url, headers=self.headers, json=payload)
-        if r.status_code == 200:
-            logging.info(f"Message sent to {self.instance.get_author(self.data)}")
-            return r.json()
-        logging.info(f"Message not sent to {self.instance.get_author(self.data)}")
-        logging.info(f"Status code: {r.status_code}")
-        logging.error("Request failed (status=%s)", r.status_code)
-        return Handle(r.json())
-
-    def mark_as_read(self, typing: bool = False) -> dict:
-        """
-        Mark this inbound message as read.
-
-        Args:
-            typing: When True, also display a typing indicator (dismissed after
-                a reply or ~25 seconds). See Meta typing-indicators docs.
-        """
-        payload: dict[str, Any] = {
-            "messaging_product": "whatsapp",
-            "status": "read",
-            "message_id": self.id,
-        }
-        if typing:
-            payload["typing_indicator"] = {"type": "text"}
-
-        response = requests.post(
-            f"{self.instance.url}", headers=self.instance.headers, json=payload
-        )
-        if response.status_code == 200:
-            logging.info("Request succeeded (status=%s)", response.status_code)
-            return response.json()
-        logging.error("Request failed (status=%s)", response.status_code)
-        return Handle(response.json())
-
-    def show_typing(self) -> dict:
-        """Mark as read and show a typing indicator while preparing a reply."""
-        return self.mark_as_read(typing=True)
-
-    def send(self, sender=None, preview_url: bool = True) -> dict:
-
-        try:
-            sender = dict(self.instance.l)[sender]
-
-        except Exception:
-            sender = self.instance.phone_number_id
-
-        if sender is None:
-            sender = self.instance.phone_number_id
-
-        url = f"https://graph.facebook.com/{self.instance.LATEST}/{sender}/messages"
-        data = {
-            "messaging_product": "whatsapp",
-            "recipient_type": self.rec,
-            "to": self.to,
-            "type": "text",
-            "text": {"preview_url": preview_url, "body": self.content},
-        }
-        logging.info(f"Sending message to {self.to}")
-        r = requests.post(url, headers=self.headers, json=data)
-        if r.status_code == 200:
-            logging.info(f"Message sent to {self.to}")
-            return r.json()
-        logging.info(f"Message not sent to {self.to}")
-        logging.info(f"Status code: {r.status_code}")
-        logging.error("Request failed (status=%s)", r.status_code)
-        return Handle(r.json())
-
-    def react(self, emoji: str) -> dict:
-        data = {
-            "messaging_product": "whatsapp",
-            "recipient_type": "individual",
-            "to": self.to,
-            "type": "reaction",
-            "reaction": {"message_id": self.id, "emoji": emoji},
-        }
-        logging.info(f"Reacting to {self.id}")
-        r = requests.post(self.url, headers=self.headers, json=data)
-        if r.status_code == 200:
-            logging.info(f"Reaction sent to {self.to}")
-            return r.json()
-        logging.info(f"Reaction not sent to {self.to}")
-        logging.info(f"Status code: {r.status_code}")
-        logging.debug("Request failed (status=%s)", r.status_code)
-        return Handle(r.json())
-
-
-class AsyncMessage:
-    # type: ignore
-    def __init__(
-        self,
-        id: Optional[str] = None,
-        data: Optional[dict] = None,
-        instance: Optional[WhatsApp] = None,
-        content: str = "",
-        to: str = "",
-        rec_type: str = "individual",
-    ):
-        data = data or {}
-        self.instance = instance
-        self.url = self.instance.url
-        self.headers = self.instance.headers
-
-        try:
-            self.id = instance.get_message_id(data)
-        except Exception:
-            self.id = id
-        try:
-            self.type = self.instance.get_message_type(data)
-        except Exception:
-            self.type = "text"
-        self.data = data
-        self.rec = rec_type
-        try:
-            self.to = to if to != "" else self.instance.get_mobile(data)
-        except Exception:
-            self.to = to
-        try:
-            self.sender = self.instance.get_author(data) or self.to
-        except Exception:
-            self.sender = self.to
-        try:
-            self.content = content if content != "" else self.instance.get_message(data)
-        except Exception:
-            self.content = content
-        try:
-            self.name = self.instance.get_name(data)
-        except Exception:
-            self.name = None
-
-        if self.type == "image":
-            try:
-                self.image = self.instance.get_image(data)
-            except Exception:
-                self.image = None
-        if self.type == "sticker":
-            try:
-                self.sticker = self.instance.get_sticker(data)
-            except Exception:
-                self.sticker = None
-        elif self.type == "video":
-            try:
-                self.video = self.instance.get_video(data)
-            except Exception:
-                self.video = None
-        elif self.type == "audio":
-            try:
-                self.audio = self.instance.get_audio(data)
-            except Exception:
-                pass
-        elif self.type == "document":
-            try:
-                self.document = self.instance.get_document(data)
-            except Exception:
-                pass
-        elif self.type == "location":
-            try:
-                self.location = self.instance.get_location(data)
-            except Exception:
-                pass
-        elif self.type == "interactive":
-            try:
-                self.interactive = self.instance.get_interactive_response(data)
-            except Exception:
-                pass
-        elif self.type == "reaction":
-            try:
-                self.reaction = self.instance.get_reaction(data)
-            except Exception:
-                self.reaction = None
-
-    async def reply(
-        self, reply_text: str = "", preview_url: bool = True
-    ) -> dict:
-        if self.data == {}:
-            return {"error": "No data provided"}
-        author = self.instance.get_author(self.data)
-        payload = {
-            "messaging_product": "whatsapp",
-            "recipient_type": "individual",
-            "to": str(author),
-            "type": "text",
-            "context": {"message_id": self.id},
-            "text": {"preview_url": preview_url, "body": reply_text},
-        }
-        logging.info(f"Replying to {self.id}")
-
-        async with aiohttp.ClientSession() as session:
-            async with session.post(
-                self.url, headers=self.headers, json=payload
-            ) as response:
-                if response.status == 200:
-                    logging.info(
-                        f"Message sent to {self.instance.get_author(self.data)}"
-                    )
-                    return await response.json()
-                logging.info(
-                    f"Message not sent to {self.instance.get_author(self.data)}"
-                )
-                logging.info(f"Status code: {response.status}")
-                logging.error("Request failed (status=%s)", response.status)
-                return Handle(await response.json())
-
-    async def mark_as_read(self, typing: bool = False) -> dict:
-        """
-        Mark this inbound message as read.
-
-        Args:
-            typing: When True, also display a typing indicator (dismissed after
-                a reply or ~25 seconds). See Meta typing-indicators docs.
-        """
-        payload: dict[str, Any] = {
-            "messaging_product": "whatsapp",
-            "status": "read",
-            "message_id": self.id,
-        }
-        if typing:
-            payload["typing_indicator"] = {"type": "text"}
-
-        async with aiohttp.ClientSession() as session:
-            async with session.post(
-                f"{self.instance.url}", headers=self.instance.headers, json=payload
-            ) as response:
-                if response.status == 200:
-                    logging.info("Request succeeded (status=%s)", response.status)
-                    return await response.json()
-                logging.error("Request failed (status=%s)", response.status)
-                return Handle(await response.json())
-
-    async def show_typing(self) -> dict:
-        """Mark as read and show a typing indicator while preparing a reply."""
-        return await self.mark_as_read(typing=True)
-
-    async def send(self, sender=None, preview_url: bool = True) -> dict:
-        try:
-            sender = dict(self.instance.l)[sender]
-
-        except Exception:
-            sender = self.instance.phone_number_id
-
-        if sender is None:
-            sender = self.instance.phone_number_id
-
-        url = f"https://graph.facebook.com/{self.instance.LATEST}/{sender}/messages"
-        data = {
-            "messaging_product": "whatsapp",
-            "recipient_type": self.rec,
-            "to": self.to,
-            "type": "text",
-            "text": {"preview_url": preview_url, "body": self.content},
-        }
-        logging.info(f"Sending message to {self.to}")
-
-        async with aiohttp.ClientSession() as session:
-            async with session.post(
-                url, headers=self.headers, json=data
-            ) as response:
-                if response.status == 200:
-                    logging.info(f"Message sent to {self.to}")
-                    return await response.json()
-                logging.info(f"Message not sent to {self.to}")
-                logging.info(f"Status code: {response.status}")
-                logging.error("Request failed (status=%s)", response.status)
-                return Handle(await response.json())
-
-    async def react(self, emoji: str) -> dict:
-        data = {
-            "messaging_product": "whatsapp",
-            "recipient_type": "individual",
-            "to": self.to,
-            "type": "reaction",
-            "reaction": {"message_id": self.id, "emoji": emoji},
-        }
-        logging.info(f"Reacting to {self.id}")
-
-        async with aiohttp.ClientSession() as session:
-            async with session.post(
-                self.url, headers=self.headers, json=data
-            ) as response:
-                if response.status == 200:
-                    logging.info(f"Reaction sent to {self.to}")
-                    return await response.json()
-                logging.info(f"Reaction not sent to {self.to}")
-                logging.info(f"Status code: {response.status}")
-                logging.debug("Request failed (status=%s)", response.status)
-                return Handle(await response.json())
-
+    async def __aexit__(self, *exc_info):
+        await self.aclose()
+        return False

@@ -1,3 +1,4 @@
+# Requires: pip install "whatsapp-python[dotenv]"
 
 
 

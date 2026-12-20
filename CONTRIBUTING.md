@@ -6,6 +6,36 @@ If you are unsure about anything, feel free to ask me. I am here to help you.
 
 Any bug report, feature request, or code contribution is welcome. Here are some guidelines to help you get started.
 
+## Development setup
+
+Requires Python 3.10+.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -e '.[test]'
+```
+
+The `test` extra installs pytest, httpx, fastapi and uvicorn.
+
+## Running the tests
+
+```bash
+pytest
+```
+
+The unit tests in `tests/test_*.py` do not call the WhatsApp API. CI runs the same command on Python 3.10–3.13 (see `.github/workflows/tests.yml`).
+
+Live smoke tests in `tests/manual/` call the real Cloud API and need credentials. They are not run by `pytest`; see [tests/manual/README.md](tests/manual/README.md).
+
+## Checking examples
+
+The scripts in `examples/` and `tests/manual/` must at least compile:
+
+```bash
+python -m py_compile examples/*.py tests/manual/*.py
+```
+
 ## Submitting changes
 
 Please open a [Pull Request](https://github.com/filipporomani/whatsapp-python/pull/new/master) with a list of what you've done (read more about [pull requests](http://help.github.com/pull-requests/)). Make sure, if possible, that all of your commits are atomic (one feature per commit).

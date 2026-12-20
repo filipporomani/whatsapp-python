@@ -3,6 +3,9 @@ import requests
 from typing import Dict, Any
 from ..errors import Handle
 from ._helpers import text_object
+from .._http import sync_post, sync_get, sync_delete
+
+_log = logging.getLogger("whatsapp")
 
 
 def create_button(self, button: Dict[Any, Any]) -> Dict[Any, Any]:
@@ -54,14 +57,14 @@ def send_button(
         "type": "interactive",
         "interactive": self.create_button(button),
     }
-    logging.info(f"Sending buttons to {recipient_id}")
-    r = requests.post(url, headers=self.headers, json=data)
+    _log.info("Sending buttons")
+    r = sync_post(self, url, json=data)
     if r.status_code == 200:
-        logging.info(f"Buttons sent to {recipient_id}")
+        _log.info("Buttons sent")
         return r.json()
-    logging.info(f"Buttons not sent to {recipient_id}")
-    logging.info(f"Status code: {r.status_code}")
-    logging.info("Request failed (status=%s)", r.status_code)
+    _log.info("Buttons not sent")
+    _log.info(f"Status code: {r.status_code}")
+    _log.info("Request failed (status=%s)", r.status_code)
     return Handle(r.json())
 
 
@@ -98,13 +101,13 @@ def send_reply_button(
         "type": "interactive",
         "interactive": button,
     }
-    r = requests.post(url, headers=self.headers, json=data)
+    r = sync_post(self, url, json=data)
     if r.status_code == 200:
-        logging.info(f"Reply buttons sent to {recipient_id}")
+        _log.info("Reply buttons sent")
         return r.json()
-    logging.info(f"Reply buttons not sent to {recipient_id}")
-    logging.info(f"Status code: {r.status_code}")
-    logging.info("Request failed (status=%s)", r.status_code)
+    _log.info("Reply buttons not sent")
+    _log.info(f"Status code: {r.status_code}")
+    _log.info("Request failed (status=%s)", r.status_code)
     return Handle(r.json())
 
 
@@ -152,14 +155,14 @@ def send_cta_url(
         "type": "interactive",
         "interactive": interactive,
     }
-    logging.info(f"Sending CTA URL to {recipient_id}")
-    r = requests.post(endpoint, headers=self.headers, json=data)
+    _log.info("Sending CTA URL")
+    r = sync_post(self, endpoint, json=data)
     if r.status_code == 200:
-        logging.info(f"CTA URL sent to {recipient_id}")
+        _log.info("CTA URL sent")
         return r.json()
-    logging.info(f"CTA URL not sent to {recipient_id}")
-    logging.info(f"Status code: {r.status_code}")
-    logging.info("Request failed (status=%s)", r.status_code)
+    _log.info("CTA URL not sent")
+    _log.info(f"Status code: {r.status_code}")
+    _log.info("Request failed (status=%s)", r.status_code)
     return Handle(r.json())
 
 
@@ -191,12 +194,12 @@ def send_location_request(
             "action": {"name": "send_location"},
         },
     }
-    logging.info(f"Sending location request to {recipient_id}")
-    r = requests.post(endpoint, headers=self.headers, json=data)
+    _log.info("Sending location request")
+    r = sync_post(self, endpoint, json=data)
     if r.status_code == 200:
-        logging.info(f"Location request sent to {recipient_id}")
+        _log.info("Location request sent")
         return r.json()
-    logging.info(f"Location request not sent to {recipient_id}")
-    logging.info(f"Status code: {r.status_code}")
-    logging.info("Request failed (status=%s)", r.status_code)
+    _log.info("Location request not sent")
+    _log.info(f"Status code: {r.status_code}")
+    _log.info("Request failed (status=%s)", r.status_code)
     return Handle(r.json())

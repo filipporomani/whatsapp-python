@@ -9,6 +9,9 @@ import requests
 
 from ..errors import Handle
 from ._helpers import messages_url, optional_header_footer, text_object
+from .._http import sync_post, sync_get, sync_delete
+
+_log = logging.getLogger("whatsapp")
 
 
 def _post_interactive(self, recipient_id: str, interactive: Dict[str, Any], sender=None):
@@ -20,10 +23,10 @@ def _post_interactive(self, recipient_id: str, interactive: Dict[str, Any], send
         "type": "interactive",
         "interactive": interactive,
     }
-    r = requests.post(endpoint, headers=self.headers, json=data)
+    r = sync_post(self, endpoint, json=data)
     if r.status_code == 200:
         return r.json()
-    logging.error("Request failed (status=%s)", r.status_code)
+    _log.error("Request failed (status=%s)", r.status_code)
     return Handle(r.json())
 
 
@@ -72,7 +75,7 @@ def send_flow(
         "action": {"name": "flow", "parameters": parameters},
     }
     optional_header_footer(interactive, header=header, footer=footer)
-    logging.info("Sending Flow message to %s", recipient_id)
+    _log.info("Sending Flow message to %s", recipient_id)
     return _post_interactive(self, recipient_id, interactive, sender=sender)
 
 
@@ -97,7 +100,7 @@ def send_catalog_message(
         "action": action,
     }
     optional_header_footer(interactive, footer=footer)
-    logging.info("Sending catalog message to %s", recipient_id)
+    _log.info("Sending catalog message to %s", recipient_id)
     return _post_interactive(self, recipient_id, interactive, sender=sender)
 
 
@@ -122,7 +125,7 @@ def send_product(
     if body:
         interactive["body"] = {"text": body}
     optional_header_footer(interactive, footer=footer)
-    logging.info("Sending product message to %s", recipient_id)
+    _log.info("Sending product message to %s", recipient_id)
     return _post_interactive(self, recipient_id, interactive, sender=sender)
 
 
@@ -145,7 +148,7 @@ def send_product_list(
         "action": {"catalog_id": catalog_id, "sections": list(sections)},
     }
     optional_header_footer(interactive, footer=footer)
-    logging.info("Sending product list to %s", recipient_id)
+    _log.info("Sending product list to %s", recipient_id)
     return _post_interactive(self, recipient_id, interactive, sender=sender)
 
 
@@ -174,7 +177,7 @@ def send_address_message(
         "action": {"name": "address_message", "parameters": params},
     }
     optional_header_footer(interactive, header=header, footer=footer)
-    logging.info("Sending address message to %s", recipient_id)
+    _log.info("Sending address message to %s", recipient_id)
     return _post_interactive(self, recipient_id, interactive, sender=sender)
 
 
@@ -195,5 +198,5 @@ def send_call_permission_request(
     if body:
         interactive["body"] = {"text": body}
     optional_header_footer(interactive, header=header, footer=footer)
-    logging.info("Sending call permission request to %s", recipient_id)
+    _log.info("Sending call permission request to %s", recipient_id)
     return _post_interactive(self, recipient_id, interactive, sender=sender)

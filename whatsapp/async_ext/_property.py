@@ -1,5 +1,3 @@
-import requests
+"""``authorized`` does a single cheap request; the async client reuses it."""
 
-
-def authorized(self) -> bool:
-    return requests.get(self.url, headers=self.headers).status_code != 401
+from ..ext._property import authorized  # noqa: F401

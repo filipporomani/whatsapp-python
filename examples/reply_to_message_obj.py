@@ -1,3 +1,4 @@
+# Requires: pip install "whatsapp-python[dotenv]"
 from os import getenv
 from whatsapp import WhatsApp, Message
 from dotenv import load_dotenv
@@ -8,7 +9,7 @@ if __name__ == "__main__":
 
     data = {"your": "data"}
 
-    msg = Message(data=data, instance=messenger, sender=1)
+    msg = Message(data=data, instance=messenger)
     msg.reply("lol")
 
     print(msg)

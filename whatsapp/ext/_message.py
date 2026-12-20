@@ -1,25 +1,9 @@
 import logging
 import requests
 from ..errors import Handle
+from .._http import sync_post, sync_get, sync_delete
 
-
-def react(self, emoji: str) -> dict:
-    data = {
-        "messaging_product": "whatsapp",
-        "recipient_type": "individual",
-        "to": self.sender,
-        "type": "reaction",
-        "reaction": {"message_id": self.id, "emoji": emoji},
-    }
-    logging.info(f"Reacting to {self.id}")
-    r = requests.post(self.url, headers=self.headers, json=data)
-    if r.status_code == 200:
-        logging.info(f"Reaction sent to {self.to}")
-        return r.json()
-    logging.info(f"Reaction not sent to {self.to}")
-    logging.info(f"Status code: {r.status_code}")
-    logging.debug("Request failed (status=%s)", r.status_code)
-    return Handle(r.json())
+_log = logging.getLogger("whatsapp")
 
 
 def send_template(
@@ -70,78 +54,12 @@ def send_template(
         "type": "template",
         "template": template_payload,
     }
-    logging.info(f"Sending template to {recipient_id}")
-    r = requests.post(url, headers=self.headers, json=data)
+    _log.info("Sending template")
+    r = sync_post(self, url, json=data)
     if r.status_code == 200:
-        logging.info(f"Template sent to {recipient_id}")
+        _log.info("Template sent")
         return r.json()
-    logging.info(f"Template not sent to {recipient_id}")
-    logging.info(f"Status code: {r.status_code}")
-    logging.error("Request failed (status=%s)", r.status_code)
-    return Handle(r.json())
-
-
-# MESSAGE()
-
-
-def reply(self, reply_text: str = "", preview_url: bool = True) -> dict:
-    if self.data == {}:
-        return {"error": "No data provided"}
-    author = self.instance.get_author(self.data)
-    payload = {
-        "messaging_product": "whatsapp",
-        "recipient_type": "individual",
-        "to": str(author),
-        "type": "text",
-        "context": {"message_id": self.id},
-        "text": {"preview_url": preview_url, "body": reply_text},
-    }
-    logging.info(f"Replying to {self.id}")
-    r = requests.post(self.url, headers=self.headers, json=payload)
-    if r.status_code == 200:
-        logging.info(f"Message sent to {self.instance.get_author(self.data)}")
-        return r.json()
-    logging.info(f"Message not sent to {self.instance.get_author(self.data)}")
-    logging.info(f"Status code: {r.status_code}")
-    logging.error("Request failed (status=%s)", r.status_code)
-    return Handle(r.json())
-
-
-def mark_as_read(self, typing: bool = False) -> dict:
-    payload = {
-        "messaging_product": "whatsapp",
-        "status": "read",
-        "message_id": self.id,
-    }
-    if typing:
-        payload["typing_indicator"] = {"type": "text"}
-
-    response = requests.post(
-        f"{self.instance.url}", headers=self.instance.headers, json=payload
-    )
-    if response.status_code == 200:
-        logging.info("Request succeeded (status=%s)", response.status_code)
-        return response.json()
-    else:
-        logging.error("Request failed (status=%s)", response.status_code)
-        return Handle(response.json())
-
-
-def send(self, preview_url: bool = True) -> dict:
-    url = f"https://graph.facebook.com/{self.LATEST}/{self.sender}/messages"
-    data = {
-        "messaging_product": "whatsapp",
-        "recipient_type": self.rec,
-        "to": self.to,
-        "type": "text",
-        "text": {"preview_url": preview_url, "body": self.content},
-    }
-    logging.info(f"Sending message to {self.to}")
-    r = requests.post(url, headers=self.headers, json=data)
-    if r.status_code == 200:
-        logging.info(f"Message sent to {self.to}")
-        return r.json()
-    logging.info(f"Message not sent to {self.to}")
-    logging.info(f"Status code: {r.status_code}")
-    logging.error("Request failed (status=%s)", r.status_code)
+    _log.info("Template not sent")
+    _log.info(f"Status code: {r.status_code}")
+    _log.error("Request failed (status=%s)", r.status_code)
     return Handle(r.json())

@@ -1,3 +1,4 @@
+# Requires: pip install "whatsapp-python[dotenv]"
 from os import getenv
 from whatsapp import AsyncWhatsApp, AsyncMessage
 import asyncio

@@ -2,6 +2,9 @@ from typing import Any, Dict, List
 import requests
 import logging
 from ..errors import Handle
+from .._http import sync_post, sync_get, sync_delete
+
+_log = logging.getLogger("whatsapp")
 
 
 def send_custom_json(self, data: dict, recipient_id: str = "", sender=None):
@@ -32,21 +35,18 @@ def send_custom_json(self, data: dict, recipient_id: str = "", sender=None):
 
     if recipient_id:
         if "to" in data.keys():
-            data_recipient_id = data["to"]
-            logging.info(
-                f"Recipient Id is defined in data ({data_recipient_id}) and recipient_id parameter ({recipient_id})"
-            )
+            _log.info("recipient_id is defined both in data and as a parameter; data wins")
         else:
             data["to"] = recipient_id
 
-    logging.info(f"Sending custom json to {recipient_id}")
-    r = requests.post(url, headers=self.headers, json=data)
+    _log.info("Sending custom json")
+    r = sync_post(self, url, json=data)
     if r.status_code == 200:
-        logging.info(f"Custom json sent to {recipient_id}")
+        _log.info("Custom json sent")
         return r.json()
-    logging.info(f"Custom json not sent to {recipient_id}")
-    logging.info(f"Status code: {r.status_code}")
-    logging.error("Request failed (status=%s)", r.status_code)
+    _log.info("Custom json not sent")
+    _log.info(f"Status code: {r.status_code}")
+    _log.error("Request failed (status=%s)", r.status_code)
     return Handle(r.json())
 
 
@@ -97,12 +97,12 @@ def send_contacts(
         "type": "contacts",
         "contacts": contacts,
     }
-    logging.info(f"Sending contacts to {recipient_id}")
-    r = requests.post(url, headers=self.headers, json=data)
+    _log.info("Sending contacts")
+    r = sync_post(self, url, json=data)
     if r.status_code == 200:
-        logging.info(f"Contacts sent to {recipient_id}")
+        _log.info("Contacts sent")
         return r.json()
-    logging.info(f"Contacts not sent to {recipient_id}")
-    logging.info(f"Status code: {r.status_code}")
-    logging.error("Request failed (status=%s)", r.status_code)
+    _log.info("Contacts not sent")
+    _log.info(f"Status code: {r.status_code}")
+    _log.error("Request failed (status=%s)", r.status_code)
     return Handle(r.json())
