@@ -19,21 +19,21 @@ def send_location(
     recipient_type: str = "individual",
 ) -> dict:
     """
-    Sends a location message to a WhatsApp user
+    Send a location pin.
 
     Args:
-        lat[str]: Latitude of the location
-        long[str]: Longitude of the location
-        name[str]: Optional name of the location (omitted when None)
-        address[str]: Optional address of the location (omitted when None)
-        recipient_id[str]: Phone number of the user with country code wihout + (or group id)
-        recipient[str]: BSUID of the user, used instead of recipient_id (keyword-only)
-        recipient_type[str]: "individual" (default) or "group" (keyword-only)
+        lat: Latitude, as text.
+        long: Longitude, as text.
+        name: Optional label for the place; left out of the request when ``None``.
+        address: Optional street address; left out of the request when ``None``.
+        recipient_id: Destination phone number (country code, no "+"), or a group id.
+        recipient: BSUID of a username user; replaces ``recipient_id`` when given.
+        recipient_type: ``"individual"`` (default) or ``"group"``.
+        sender: Optional key of a configured phone number to send from.
 
     Example:
-        >>> from whatsapp import WhatsApp
-        >>> whatsapp = WhatsApp(token, phone_number_id)
-        >>> whatsapp.send_location("-23.564", "-46.654", "My Location", "Rua dois, 123", "5511999999999")
+        >>> wa = WhatsApp(token="...", phone_number_id={"main": "123456789"})
+        >>> wa.send_location("-23.564", "-46.654", "Office", "Rua Dois, 123", "5511999999999")
     """
     url = messages_url(self, sender)
     payload = build_location(lat, long, name, address, recipient_id, recipient, recipient_type)
@@ -53,24 +53,20 @@ def send_image(
     recipient: str | None = None,
 ) -> dict:
     """
-    Sends an image message to a WhatsApp user
-
-    There are two ways to send an image message to a user, either by passing the image id or by passing the image link.
-    Image id is the id of the image uploaded to the cloud api.
+    Send an image, either from a public URL or from previously uploaded media.
 
     Args:
-        image[str]: Image id or link of the image
-        recipient_id[str]: Phone number of the user with country code wihout + (or group id)
-        recipient[str]: BSUID of the user, used instead of recipient_id (keyword-only)
-        recipient_type[str]: "individual" (default); "group" when recipient_id is a group id
-        caption[str]: Optional caption (omitted if empty; max 1024 characters, else ValueError)
-        link[bool]: Whether to send an image id or an image link, True sends ``image`` as a hosted URL (``link``), False as an uploaded media ``id``
-
+        image: URL or media id of the image.
+        recipient_id: Destination phone number (country code, no "+"), or a group id.
+        recipient: BSUID of a username user; replaces ``recipient_id`` when given.
+        recipient_type: ``"individual"`` (default) or ``"group"``.
+        sender: Optional key of a configured phone number to send from.
+        caption: Optional text shown with the media (up to 1024 characters, otherwise ``ValueError``); omitted when empty.
+        link: ``True`` (default) treats ``image`` as a public URL; ``False`` treats it as the id of media already uploaded to Meta.
 
     Example:
-        >>> from whatsapp import WhatsApp
-        >>> whatsapp = WhatsApp(token, phone_number_id)
-        >>> whatsapp.send_image("https://i.imgur.com/Fh7XVYY.jpeg", "5511999999999")
+        >>> wa = WhatsApp(token="...", phone_number_id={"main": "123456789"})
+        >>> wa.send_image("https://example.com/photo.jpg", "5511999999999")
     """
     url = messages_url(self, sender)
     payload = build_media("image", image, link, caption, recipient_id=recipient_id, recipient_type=recipient_type, recipient=recipient)
@@ -89,23 +85,19 @@ def send_sticker(
     recipient: str | None = None,
 ) -> dict:
     """
-    Sends a sticker message to a WhatsApp user
-
-    There are two ways to send a sticker message to a user, either by passing the sticker id or by passing the sticker link.
-    Sticker id is the id of the sticker uploaded to the cloud api.
+    Send a sticker, either from a public URL or from previously uploaded media.
 
     Args:
-        sticker[str]: Sticker id or link of the sticker
-        recipient_id[str]: Phone number of the user with country code wihout + (or group id)
-        recipient[str]: BSUID of the user, used instead of recipient_id (keyword-only)
-        recipient_type[str]: "individual" (default); "group" when recipient_id is a group id
-        link[bool]: Whether to send an sticker id or an sticker link, True sends ``sticker`` as a hosted URL (``link``), False as an uploaded media ``id``
-
+        sticker: URL or media id of the sticker (WebP).
+        recipient_id: Destination phone number (country code, no "+"), or a group id.
+        recipient: BSUID of a username user; replaces ``recipient_id`` when given.
+        recipient_type: ``"individual"`` (default) or ``"group"``.
+        sender: Optional key of a configured phone number to send from.
+        link: ``True`` (default) treats ``sticker`` as a public URL; ``False`` treats it as the id of media already uploaded to Meta.
 
     Example:
-        >>> from whatsapp import WhatsApp
-        >>> whatsapp = WhatsApp(token, phone_number_id)
-        >>> whatsapp.send_sticker("170511049062862", "5511999999999", link=False)
+        >>> wa = WhatsApp(token="...", phone_number_id={"main": "123456789"})
+        >>> wa.send_sticker("170511049062862", "5511999999999", link=False)
     """
     url = messages_url(self, sender)
     payload = build_media("sticker", sticker, link, recipient_id=recipient_id, recipient_type=recipient_type, recipient=recipient)
@@ -125,20 +117,20 @@ def send_audio(
     recipient_type: str = "individual",
 ) -> dict:
     """
-    Sends an audio or voice message to a WhatsApp user.
+    Send an audio file or a voice note.
 
     Args:
-        audio[str]: Audio id or link of the audio
-        recipient_id[str]: Phone number of the user with country code wihout + (or group id)
-        recipient[str]: BSUID of the user, used instead of recipient_id (keyword-only)
-        recipient_type[str]: "individual" (default); "group" when recipient_id is a group id (keyword-only)
-        link[bool]: True sends ``audio`` as a hosted URL (``link``), False as an uploaded media ``id``
-        voice[bool]: When True, send as a WhatsApp voice message (Ogg/OPUS required)
+        audio: URL or media id of the audio.
+        recipient_id: Destination phone number (country code, no "+"), or a group id.
+        recipient: BSUID of a username user; replaces ``recipient_id`` when given.
+        recipient_type: ``"individual"`` (default) or ``"group"``.
+        sender: Optional key of a configured phone number to send from.
+        link: ``True`` (default) treats ``audio`` as a public URL; ``False`` treats it as the id of media already uploaded to Meta.
+        voice: Send as a voice message instead of a plain audio file (requires Ogg/Opus).
 
     Example:
-        >>> from whatsapp import WhatsApp
-        >>> whatsapp = WhatsApp(token, phone_number_id)
-        >>> whatsapp.send_audio("https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3", "5511999999999")
+        >>> wa = WhatsApp(token="...", phone_number_id={"main": "123456789"})
+        >>> wa.send_audio("https://example.com/clip.mp3", "5511999999999")
     """
     url = messages_url(self, sender)
     payload = build_media("audio", audio, link, voice=voice, recipient_id=recipient_id, recipient=recipient, recipient_type=recipient_type)
@@ -157,22 +149,21 @@ def send_video(
     recipient: str | None = None,
     recipient_type: str = "individual",
 ) -> dict:
-    """ "
-    Sends a video message to a WhatsApp user
-    Video messages can either be sent by passing the video id or by passing the video link.
+    """
+    Send a video, either from a public URL or from previously uploaded media.
 
     Args:
-        video[str]: Video id or link of the video
-        recipient_id[str]: Phone number of the user with country code wihout + (or group id)
-        recipient[str]: BSUID of the user, used instead of recipient_id (keyword-only)
-        recipient_type[str]: "individual" (default); "group" when recipient_id is a group id (keyword-only)
-        caption[str]: Optional caption (omitted if empty; max 1024 characters, else ValueError)
-        link[bool]: Whether to send a video id or a video link, True sends ``video`` as a hosted URL (``link``), False as an uploaded media ``id``
+        video: URL or media id of the video.
+        recipient_id: Destination phone number (country code, no "+"), or a group id.
+        recipient: BSUID of a username user; replaces ``recipient_id`` when given.
+        recipient_type: ``"individual"`` (default) or ``"group"``.
+        sender: Optional key of a configured phone number to send from.
+        caption: Optional text shown with the media (up to 1024 characters, otherwise ``ValueError``); omitted when empty.
+        link: ``True`` (default) treats ``video`` as a public URL; ``False`` treats it as the id of media already uploaded to Meta.
 
-    example:
-        >>> from whatsapp import WhatsApp
-        >>> whatsapp = WhatsApp(token, phone_number_id)
-        >>> whatsapp.send_video("https://www.w3schools.com/html/mov_bbb.mp4", "5511999999999")
+    Example:
+        >>> wa = WhatsApp(token="...", phone_number_id={"main": "123456789"})
+        >>> wa.send_video("https://example.com/movie.mp4", "5511999999999")
     """
     url = messages_url(self, sender)
     payload = build_media("video", video, link, caption, recipient_id=recipient_id, recipient=recipient, recipient_type=recipient_type)
@@ -193,22 +184,21 @@ def send_document(
     recipient_type: str = "individual",
 ) -> dict:
     """
-    Sends a document message to a WhatsApp user
-    Document messages can either be sent by passing the document id or by passing the document link.
+    Send a document, either from a public URL or from previously uploaded media.
 
     Args:
-        document[str]: Document id or link of the document
-        recipient_id[str]: Phone number of the user with country code wihout + (or group id)
-        recipient[str]: BSUID of the user, used instead of recipient_id (keyword-only)
-        recipient_type[str]: "individual" (default); "group" when recipient_id is a group id (keyword-only)
-        caption[str]: Optional caption (omitted if empty; max 1024 characters, else ValueError)
-        link[bool]: True sends ``document`` as a hosted URL (``link``), False as an uploaded media ``id``
-        filename[str]: Optional filename shown to the WhatsApp user
+        document: URL or media id of the file.
+        recipient_id: Destination phone number (country code, no "+"), or a group id.
+        recipient: BSUID of a username user; replaces ``recipient_id`` when given.
+        recipient_type: ``"individual"`` (default) or ``"group"``.
+        sender: Optional key of a configured phone number to send from.
+        caption: Optional text shown with the media (up to 1024 characters, otherwise ``ValueError``); omitted when empty.
+        link: ``True`` (default) treats ``document`` as a public URL; ``False`` treats it as the id of media already uploaded to Meta.
+        filename: Optional file name displayed to the recipient.
 
     Example:
-        >>> from whatsapp import WhatsApp
-        >>> whatsapp = WhatsApp(token, phone_number_id)
-        >>> whatsapp.send_document("https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", "5511999999999")
+        >>> wa = WhatsApp(token="...", phone_number_id={"main": "123456789"})
+        >>> wa.send_document("https://example.com/report.pdf", "5511999999999")
     """
     url = messages_url(self, sender)
     payload = build_media("document", document, link, caption, filename, recipient_id=recipient_id, recipient=recipient, recipient_type=recipient_type)
