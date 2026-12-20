@@ -58,6 +58,7 @@ Changelog = "https://github.com/filipporomani/whatsapp-python/releases"
 [project.optional-dependencies]
 server = ["fastapi", "uvicorn"]
 dotenv = ["python-dotenv"]
+redis = ["redis"]
 test = ["pytest>=8.0", "httpx", "fastapi", "uvicorn"]
 lint = ["ruff", "mypy", "types-requests"]
 all = ["fastapi", "uvicorn", "python-dotenv"]

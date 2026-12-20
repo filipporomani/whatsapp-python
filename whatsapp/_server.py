@@ -80,7 +80,10 @@ def build_router(client) -> APIRouter:
                     msg = client.create_message(data=payload)
                     key = msg.id
                     if store is not None and key is not None:
-                        if not store.begin(key):
+                        fresh = store.begin(key)
+                        if inspect.isawaitable(fresh):
+                            fresh = await fresh
+                        if not fresh:
                             key = None
                             continue
                     specific = client._type_handlers.get(msg.type)
@@ -98,7 +101,12 @@ def build_router(client) -> APIRouter:
             except Exception:
                 failed = True
                 if key is not None and store is not None:
-                    store.discard(key)
+                    try:
+                        res = store.discard(key)
+                        if inspect.isawaitable(res):
+                            await res
+                    except Exception:
+                        _log.warning("Dedupe discard failed")
                 _log.exception("Error handling webhook event (kind=%s)", kind)
         if failed:
             return JSONResponse(

@@ -13,7 +13,21 @@ permissions:
   contents: read
 
 jobs:
+  # A release can only be published if the test suite passes on the tagged code.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e '.[test,lint]'
+      - run: ruff check whatsapp tests examples
+      - run: mypy
+      - run: pytest
+
   deployment:
+    needs: test
     runs-on: ubuntu-latest
     environment: publish
     steps:
@@ -44,3 +58,30 @@ jobs:
         with:
           user: __token__
           password: ${{ secrets.PYPI_API_TOKEN }}
+
+  # After publishing, install the exact released version from PyPI in a clean
+  # environment and make sure it imports and serves the webhook routes.
+  verify:
+    needs: deployment
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install released package from PyPI
+        run: |
+          VERSION=$(python -c "import re;print(re.search(r'VERSION = \"(.+?)\"', open('whatsapp/constants.py').read()).group(1))")
+          python -m venv /tmp/verify
+          for i in 1 2 3 4 5 6; do
+            /tmp/verify/bin/pip install --no-cache-dir "whatsapp-python[server]==${VERSION}" && break
+            echo "PyPI not ready yet, retrying..."; sleep 30
+          done
+          /tmp/verify/bin/python -I -c "
+          import whatsapp
+          from whatsapp import WhatsApp
+          wa = WhatsApp(token='t', phone_number_id={'m': '1'}, verify_token='v', logger=False)
+          assert len(wa.router.routes) == 2
+          print('verified', whatsapp.VERSION)
+          assert whatsapp.VERSION == '${VERSION}'
+          "
