@@ -27,8 +27,6 @@ def _graph(self, method: str, url: str, *, params=None, json=None) -> dict:
 
 
 _DEFAULT_FIELDS = "about,address,description,email,profile_picture_url,websites,vertical"
-_TPL_REF = "https://developers.facebook.com/docs/whatsapp/business-management-api/message-templates"
-_PROFILE_REF = "https://developers.facebook.com/docs/whatsapp/cloud-api/reference/business-profiles"
 
 
 def _waba(self) -> str:

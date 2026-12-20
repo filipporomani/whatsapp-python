@@ -16,12 +16,18 @@
 pip install whatsapp-python
 ```
 
+Optional extras:
+
+- `server`: FastAPI + uvicorn, needed for the webhook server (`pip install "whatsapp-python[server]"`)
+- `dotenv`: python-dotenv, for loading `.env` files in the examples (`pip install "whatsapp-python[dotenv]"`)
+- `all`: both of the above
+
 Requires Python 3.10+.
 
 ```bash
 git clone https://github.com/filipporomani/whatsapp-python.git
 cd whatsapp-python
-pip install .
+pip install ".[server]"
 ```
 
 Docs: [GitHub wiki](https://github.com/filipporomani/whatsapp-python/wiki).
@@ -62,8 +68,9 @@ asyncio.run(main())
 ### Key features
 - Sync and async clients (`WhatsApp` / `AsyncWhatsApp`)
 - Typed Graph API error handling
-- Built-in FastAPI webhook endpoint
-- Graph API version discovery with a safe fallback (`v27.0`)
+- FastAPI webhook router (`wa.router`, `wa.app`) with signature verification
+- Graph API version pinned to `v27.0` by default (`version="latest"` opts into discovery)
+- Timeouts and retries on throttling (429/503)
 
 ### Supported WhatsApp Cloud API features
 - Text, reply, react, mark-as-read (optional typing indicator)
@@ -75,6 +82,130 @@ asyncio.run(main())
 - Template messages and contacts
 - Multi-number sending via `phone_number_id` mapping
 - Incoming message parsing (including reactions)
+- Delivery/read status updates (`on_status`)
+- Message template and business-profile management
+
+## Webhook security
+
+Meta sends webhooks to a public URL, so configure both of these:
+
+```python
+from whatsapp import WhatsApp
+
+wa = WhatsApp(
+    token="YOUR_ACCESS_TOKEN",
+    phone_number_id={"main": "YOUR_PHONE_NUMBER_ID"},
+    verify_token="a-long-random-string",   # used by the subscription handshake
+    app_secret="YOUR_APP_SECRET",          # or set WHATSAPP_APP_SECRET
+)
+```
+
+- `app_secret` (or the `WHATSAPP_APP_SECRET` environment variable) enables verification of the `X-Hub-Signature-256` header. Requests with an invalid or missing signature get `403`. Without it, a warning is logged and signatures are not checked.
+- `verify_token` must be non-empty. The handshake compares it in constant time; an empty token never verifies and returns `403`.
+- Errors in your handlers return a generic `500 Internal error`; details are only logged.
+
+## Handlers and decorators
+
+Register handlers with decorators. Each one can be sync or async.
+
+```python
+@wa.on_text
+def on_text(msg):              # msg is a Message
+    msg.reply("Thanks!")
+
+@wa.on_image
+def on_image(msg):
+    print(msg.image)           # dict with id, mime_type, ...
+
+@wa.on_status
+def on_status(status):         # status is a StatusUpdate
+    if status.failed:
+        print(status.id, status.errors)
+
+@wa.on_event
+def on_event(payload):         # every event, after the handlers above
+    ...
+```
+
+- `on_text`, `on_image`, `on_video`, `on_audio`, `on_document`, `on_location`, `on_sticker`, `on_reaction`, `on_interactive`: message handlers for one type.
+- `on_message_type("text", "image", ...)`: one handler for several types.
+- `on_message(fn)`: handler for every incoming message.
+- `on_status(fn)`: delivery, read and failed status updates (`StatusUpdate`, with `.failed`).
+- `on_event(fn)`: catch-all. Receives the `Message` for messages and the raw payload dict for statuses and other events.
+- `on_verification(fn)`: called with the challenge (or `False` when verification fails).
+
+Each webhook delivery is split into one event per message or status, so handlers always see a single event.
+
+Duplicate deliveries are skipped by message id (Meta retries when it does not get a fast 2xx). The default store is in memory (`dedupe=True`, `dedupe_size=2048`). To share state across workers, pass your own `dedupe_store` with `begin(key) -> bool` and `discard(key)` methods, for example backed by Redis.
+
+## Mounting in an existing FastAPI app
+
+Use the router to add the WhatsApp webhook to an app you already have:
+
+```python
+from fastapi import FastAPI
+from whatsapp import WhatsApp
+
+wa = WhatsApp(
+    token="YOUR_ACCESS_TOKEN",
+    phone_number_id={"main": "YOUR_PHONE_NUMBER_ID"},
+    verify_token="a-long-random-string",
+    app_secret="YOUR_APP_SECRET",
+    webhook_path="/whatsapp/webhook",
+)
+
+app = FastAPI()
+app.include_router(wa.router)
+```
+
+For a standalone server, use `wa.app` or `wa.run(host="0.0.0.0", port=8000)` (requires the `server` extra). The webhook path defaults to `/`.
+
+## Templates and business profile
+
+Template and profile calls need the WhatsApp Business Account ID:
+
+```python
+wa = WhatsApp(
+    token="YOUR_ACCESS_TOKEN",
+    phone_number_id={"main": "YOUR_PHONE_NUMBER_ID"},
+    business_account_id="YOUR_WABA_ID",
+)
+
+wa.list_templates(status="APPROVED")
+wa.create_template(
+    name="order_update",
+    category="UTILITY",
+    language="en_US",
+    components=[{"type": "BODY", "text": "Your order {{1}} has shipped."}],
+)
+wa.delete_template(name="order_update")
+
+wa.get_business_profile()
+wa.update_business_profile(about="Open 9–18, Mon–Fri")
+```
+
+`update_business_profile` needs at least one field. Pass `sender=` to pick a phone number from the `phone_number_id` mapping.
+
+## Timeouts and retries
+
+```python
+wa = WhatsApp(token=..., phone_number_id=..., timeout=10.0, max_retries=3)
+```
+
+- `timeout` (default 30 seconds) applies to each Graph API request.
+- `max_retries` (default 2) is the number of retries on HTTP 429 and 503, with backoff that honours `Retry-After`.
+
+Close the client when you are done, or use it as a context manager:
+
+```python
+with WhatsApp(token=..., phone_number_id=...) as wa:
+    wa.create_message(to="15551234567", content="Hi").send(sender=1)
+
+async with AsyncWhatsApp(token=..., phone_number_id=...) as wa:
+    ...
+```
+
+Use `await wa.aclose()` on `AsyncWhatsApp` instead of `close()` when you are done with it.
 
 ## Obtaining WhatsApp API credentials
 
