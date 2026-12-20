@@ -20,7 +20,9 @@ Optional extras:
 
 - `server`: FastAPI + uvicorn, needed for the webhook server (`pip install "whatsapp-python[server]"`)
 - `dotenv`: python-dotenv, for loading `.env` files in the examples (`pip install "whatsapp-python[dotenv]"`)
-- `all`: both of the above
+- `test`: pytest, httpx and the server dependencies (`pip install -e ".[test]"`)
+- `lint`: ruff, mypy and type stubs (`pip install -e ".[lint]"`)
+- `all`: `server` + `dotenv`
 
 Requires Python 3.10+.
 
@@ -30,7 +32,7 @@ cd whatsapp-python
 pip install ".[server]"
 ```
 
-Docs: [GitHub wiki](https://github.com/filipporomani/whatsapp-python/wiki).
+Docs: [GitHub wiki](https://github.com/filipporomani/whatsapp-python/wiki). What changed in 5.0: [RELEASE_NOTES_5.0.0.md](RELEASE_NOTES_5.0.0.md).
 
 ## Quick start
 
@@ -48,7 +50,7 @@ messenger.create_message(
 ).send(sender=1)
 ```
 
-Async:
+Async (all `AsyncWhatsApp` methods are coroutines: use `await`):
 
 ```python
 import asyncio
@@ -67,9 +69,12 @@ asyncio.run(main())
 
 ### Key features
 - Sync and async clients (`WhatsApp` / `AsyncWhatsApp`)
-- Typed Graph API error handling
+- Typed Graph API exceptions (sync and async) carrying error details (`error`, `code`, `subcode`, `user_message`, `fbtrace_id`)
+- Typed models in `whatsapp.models` and `Message.parsed` for incoming messages
+- The async client honours `HTTP(S)_PROXY` / `NO_PROXY`, like the sync one
+- Sync and async share the same payload builders, so both send identical requests
 - FastAPI webhook router (`wa.router`, `wa.app`) with signature verification
-- Graph API version pinned to `v27.0` by default (`version="latest"` opts into discovery)
+- Graph API version pinned to `v27.0` by default (`version="latest"` opts into discovery from Meta's docs)
 - Timeouts and retries on throttling (429/503)
 
 ### Supported WhatsApp Cloud API features
@@ -186,6 +191,37 @@ wa.update_business_profile(about="Open 9–18, Mon–Fri")
 
 `update_business_profile` needs at least one field. Pass `sender=` to pick a phone number from the `phone_number_id` mapping.
 
+## Error handling
+
+Graph API errors raise typed exceptions from `whatsapp.errors`, in both the sync and async clients:
+
+```python
+from whatsapp.errors import ThrottlingException, ExpiredTokenException, Handler
+
+try:
+    wa.create_message(to="15551234567", content="Hi").send(sender="main")
+except ThrottlingException as e:
+    print(e.args[0])           # {'error': ..., 'code': ..., 'subcode': ..., ...}
+except ExpiredTokenException:
+    ...
+except Handler as e:           # unmapped code, or a body that is not a Graph API error
+    print(e.error)
+```
+
+The first argument of every exception is a dict with `error` and `code`, plus `subcode`, `user_title`, `user_message` and `fbtrace_id` when Meta sends them. A response that does not look like a Graph API error (for example an HTML page from a proxy) raises `Handler` instead of being returned as success.
+
+## Typed models
+
+`whatsapp.models` has frozen dataclasses (`InboundMessage`, `StatusUpdate`, `SendResult`, `Template`, `BusinessProfile`, ...). `Message.parsed` gives the typed view of an incoming message:
+
+```python
+@wa.on_message
+def handle(msg):
+    m = msg.parsed             # InboundMessage or None
+    if m and m.type == "text":
+        print(m.from_, m.text.body)
+```
+
 ## Timeouts and retries
 
 ```python
@@ -201,11 +237,23 @@ Close the client when you are done, or use it as a context manager:
 with WhatsApp(token=..., phone_number_id=...) as wa:
     wa.create_message(to="15551234567", content="Hi").send(sender=1)
 
-async with AsyncWhatsApp(token=..., phone_number_id=...) as wa:
-    ...
+async def main():
+    async with AsyncWhatsApp(token=..., phone_number_id=...) as wa:
+        ...
 ```
 
 Use `await wa.aclose()` on `AsyncWhatsApp` instead of `close()` when you are done with it.
+
+## Development
+
+```bash
+pip install -e '.[test,lint]'
+pytest
+ruff check whatsapp tests examples
+mypy
+```
+
+CI runs pytest on Python 3.10–3.13 plus lint.
 
 ## Obtaining WhatsApp API credentials
 
