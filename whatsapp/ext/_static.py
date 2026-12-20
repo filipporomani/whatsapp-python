@@ -11,11 +11,11 @@ def is_message(data: Dict[Any, Any]) -> bool:
     Returns:
         bool: True if the data is a message, False otherwise
     """
-    data = data["entry"][0]["changes"][0]["value"]
-    if "messages" in data:
-        return True
-    else:
+    try:
+        value = data["entry"][0]["changes"][0]["value"]
+    except (KeyError, IndexError, TypeError):
         return False
+    return "messages" in value
 
 
 @staticmethod
@@ -305,7 +305,7 @@ def get_delivery(data: Dict[Any, Any]) -> Union[Dict, None]:
 
 
 @staticmethod
-def changed_field(data: Dict[Any, Any]) -> str:
+def changed_field(data: Dict[Any, Any]) -> Union[str, None]:
     """
     Helper function to check if the field changed in the data received from the webhook.
 
@@ -320,7 +320,10 @@ def changed_field(data: Dict[Any, Any]) -> str:
         >>> whatsapp = WhatsApp(token, phone_number_id)
         >>> whatsapp.changed_field(data)
     """
-    return data["entry"][0]["changes"][0]["field"]
+    try:
+        return data["entry"][0]["changes"][0]["field"]
+    except (KeyError, IndexError, TypeError):
+        return None
 
 
 @staticmethod

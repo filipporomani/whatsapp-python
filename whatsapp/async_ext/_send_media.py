@@ -3,6 +3,9 @@ import aiohttp
 
 from ..errors import Handle
 import asyncio
+from .._http import async_session
+
+_log = logging.getLogger("whatsapp")
 
 
 async def send_location(
@@ -44,16 +47,16 @@ async def send_location(
             "address": address,
         },
     }
-    logging.info(f"Sending location to {recipient_id}")
+    _log.info(f"Sending location to {recipient_id}")
 
-    async with aiohttp.ClientSession() as session:
+    async with async_session(self) as session:
         async with session.post(url, headers=self.headers, json=data) as r:
             if r.status == 200:
-                logging.info(f"Location sent to {recipient_id}")
+                _log.info(f"Location sent to {recipient_id}")
                 return await r.json()
-            logging.info(f"Location not sent to {recipient_id}")
-            logging.info(f"Status code: {r.status}")
-            logging.info("Request failed (status=%s)", r.status)
+            _log.info(f"Location not sent to {recipient_id}")
+            _log.info(f"Status code: {r.status}")
+            _log.info("Request failed (status=%s)", r.status)
             return Handle(await r.json())
 
 
@@ -112,16 +115,16 @@ async def send_image(
             "type": "image",
             "image": {"id": image, "caption": caption},
         }
-    logging.info(f"Sending image to {recipient_id}")
+    _log.info(f"Sending image to {recipient_id}")
 
-    async with aiohttp.ClientSession() as session:
+    async with async_session(self) as session:
         async with session.post(url, headers=self.headers, json=data) as r:
             if r.status == 200:
-                logging.info(f"Image sent to {recipient_id}")
+                _log.info(f"Image sent to {recipient_id}")
                 return await r.json()
-            logging.info(f"Image not sent to {recipient_id}")
-            logging.info(f"Status code: {r.status}")
-            logging.info("Request failed (status=%s)", r.status)
+            _log.info(f"Image not sent to {recipient_id}")
+            _log.info(f"Status code: {r.status}")
+            _log.info("Request failed (status=%s)", r.status)
             return Handle(await r.json())
 
 
@@ -178,16 +181,16 @@ async def send_sticker(
             "type": "sticker",
             "sticker": {"id": sticker},
         }
-    logging.info(f"Sending sticker to {recipient_id}")
+    _log.info(f"Sending sticker to {recipient_id}")
 
-    async with aiohttp.ClientSession() as session:
+    async with async_session(self) as session:
         async with session.post(url, headers=self.headers, json=data) as r:
             if r.status == 200:
-                logging.info(f"Sticker sent to {recipient_id}")
+                _log.info(f"Sticker sent to {recipient_id}")
                 return await r.json()
-            logging.info(f"Sticker not sent to {recipient_id}")
-            logging.info(f"Status code: {r.status}")
-            logging.info("Request failed (status=%s)", r.status)
+            _log.info(f"Sticker not sent to {recipient_id}")
+            _log.info(f"Status code: {r.status}")
+            _log.info("Request failed (status=%s)", r.status)
             return Handle(await r.json())
 
 
@@ -233,16 +236,16 @@ async def send_audio(
         "type": "audio",
         "audio": audio_payload,
     }
-    logging.info(f"Sending audio to {recipient_id}")
+    _log.info(f"Sending audio to {recipient_id}")
 
-    async with aiohttp.ClientSession() as session:
+    async with async_session(self) as session:
         async with session.post(url, headers=self.headers, json=data) as r:
             if r.status == 200:
-                logging.info(f"Audio sent to {recipient_id}")
+                _log.info(f"Audio sent to {recipient_id}")
                 return await r.json()
-            logging.info(f"Audio not sent to {recipient_id}")
-            logging.info(f"Status code: {r.status}")
-            logging.info("Request failed (status=%s)", r.status)
+            _log.info(f"Audio not sent to {recipient_id}")
+            _log.info(f"Status code: {r.status}")
+            _log.info("Request failed (status=%s)", r.status)
             return Handle(await r.json())
 
 
@@ -294,16 +297,16 @@ async def send_video(
             "type": "video",
             "video": {"id": video, "caption": caption},
         }
-    logging.info(f"Sending video to {recipient_id}")
+    _log.info(f"Sending video to {recipient_id}")
 
-    async with aiohttp.ClientSession() as session:
+    async with async_session(self) as session:
         async with session.post(url, headers=self.headers, json=data) as r:
             if r.status == 200:
-                logging.info(f"Video sent to {recipient_id}")
+                _log.info(f"Video sent to {recipient_id}")
                 return await r.json()
-            logging.info(f"Video not sent to {recipient_id}")
-            logging.info(f"Status code: {r.status}")
-            logging.info("Request failed (status=%s)", r.status)
+            _log.info(f"Video not sent to {recipient_id}")
+            _log.info(f"Status code: {r.status}")
+            _log.info("Request failed (status=%s)", r.status)
             return Handle(await r.json())
 
 
@@ -355,15 +358,15 @@ async def send_document(
         "document": document_payload,
     }
 
-    logging.info(f"Sending document to {recipient_id}")
+    _log.info(f"Sending document to {recipient_id}")
 
-    async with aiohttp.ClientSession() as session:
+    async with async_session(self) as session:
         async with session.post(url, headers=self.headers, json=data) as r:
             if r.status == 200:
-                logging.info(f"Document sent to {recipient_id}")
+                _log.info(f"Document sent to {recipient_id}")
                 return await r.json()
-            logging.info(f"Document not sent to {recipient_id}")
-            logging.info(f"Status code: {r.status}")
-            logging.info("Request failed (status=%s)", r.status)
+            _log.info(f"Document not sent to {recipient_id}")
+            _log.info(f"Status code: {r.status}")
+            _log.info("Request failed (status=%s)", r.status)
             return Handle(await r.json())
 

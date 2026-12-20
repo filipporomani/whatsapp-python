@@ -3,28 +3,9 @@ import aiohttp
 
 from ..errors import Handle
 import asyncio
+from .._http import async_session
 
-
-async def react(self, emoji: str) -> dict:
-    data = {
-        "messaging_product": "whatsapp",
-        "recipient_type": "individual",
-        "to": self.sender,
-        "type": "reaction",
-        "reaction": {"message_id": self.id, "emoji": emoji},
-    }
-    logging.info(f"Reacting to {self.id}")
-
-    async with aiohttp.ClientSession() as session:
-        async with session.post(self.url, headers=self.headers, json=data) as r:
-            if r.status == 200:
-                logging.info(f"Reacted to {self.id}")
-                return await r.json()
-            logging.info(f"Reaction not sent to {self.id}")
-            logging.info(f"Status code: {r.status}")
-            logging.info("Request failed (status=%s)", r.status)
-            return Handle(await r.json())
-
+_log = logging.getLogger("whatsapp")
 
 
 async def send_template(
@@ -75,90 +56,14 @@ async def send_template(
         "type": "template",
         "template": template_payload,
     }
-    logging.info(f"Sending template to {recipient_id}")
+    _log.info(f"Sending template to {recipient_id}")
 
-    async with aiohttp.ClientSession() as session:
+    async with async_session(self) as session:
         async with session.post(url, headers=self.headers, json=data) as r:
             if r.status == 200:
-                logging.info(f"Template sent to {recipient_id}")
+                _log.info(f"Template sent to {recipient_id}")
                 return await r.json()
-            logging.info(f"Template not sent to {recipient_id}")
-            logging.info(f"Status code: {r.status}")
-            logging.info("Request failed (status=%s)", r.status)
+            _log.info(f"Template not sent to {recipient_id}")
+            _log.info(f"Status code: {r.status}")
+            _log.info("Request failed (status=%s)", r.status)
             return Handle(await r.json())
-
-
-
-# MESSAGE()
-
-
-async def reply(self, reply_text: str = "", preview_url: bool = True) -> dict:
-    if self.data == {}:
-        return {"error": "No data provided"}
-    author = self.instance.get_author(self.data)
-    payload = {
-        "messaging_product": "whatsapp",
-        "recipient_type": "individual",
-        "to": str(author),
-        "type": "text",
-        "context": {"message_id": self.id},
-        "text": {"preview_url": preview_url, "body": reply_text},
-    }
-    logging.info(f"Replying to {self.id}")
-
-    async with aiohttp.ClientSession() as session:
-        async with session.post(self.url, headers=self.headers, json=payload) as r:
-            if r.status == 200:
-                logging.info(f"Replied to {self.id}")
-                return await r.json()
-            logging.info(f"Reply not sent to {self.id}")
-            logging.info(f"Status code: {r.status}")
-            logging.info("Request failed (status=%s)", r.status)
-            return Handle(await r.json())
-
-
-
-async def mark_as_read(self, typing: bool = False) -> dict:
-    payload = {
-        "messaging_product": "whatsapp",
-        "status": "read",
-        "message_id": self.id,
-    }
-    if typing:
-        payload["typing_indicator"] = {"type": "text"}
-
-    logging.info(f"Marking message {self.id} as read")
-
-    async with aiohttp.ClientSession() as session:
-        async with session.post(self.url, headers=self.headers, json=payload) as r:
-            if r.status == 200:
-                logging.info(f"Message {self.id} marked as read")
-                return await r.json()
-            logging.info(f"Error marking message {self.id} as read")
-            logging.info(f"Status code: {r.status}")
-            logging.info("Request failed (status=%s)", r.status)
-            return Handle(await r.json())
-
-
-
-async def send(self, preview_url: bool = True) -> dict:
-    url = f"https://graph.facebook.com/{self.LATEST}/{self.sender}/messages"
-    data = {
-        "messaging_product": "whatsapp",
-        "recipient_type": self.rec,
-        "to": self.to,
-        "type": "text",
-        "text": {"preview_url": preview_url, "body": self.content},
-    }
-    logging.info(f"Sending message to {self.to}")
-
-    async with aiohttp.ClientSession() as session:
-        async with session.post(url, headers=self.headers, json=data) as r:
-            if r.status == 200:
-                logging.info(f"Message sent to {self.to}")
-                return await r.json()
-            logging.info(f"Message not sent to {self.to}")
-            logging.info(f"Status code: {r.status}")
-            logging.info("Request failed (status=%s)", r.status)
-            return Handle(await r.json())
-

@@ -1,6 +1,9 @@
 import logging
 import requests
 from ..errors import Handle
+from .._http import sync_post, sync_get, sync_delete
+
+_log = logging.getLogger("whatsapp")
 
 
 def send_location(
@@ -42,14 +45,14 @@ def send_location(
             "address": address,
         },
     }
-    logging.info(f"Sending location to {recipient_id}")
-    r = requests.post(url, headers=self.headers, json=data)
+    _log.info(f"Sending location to {recipient_id}")
+    r = sync_post(self, url, json=data)
     if r.status_code == 200:
-        logging.info(f"Location sent to {recipient_id}")
+        _log.info(f"Location sent to {recipient_id}")
         return r.json()
-    logging.info(f"Location not sent to {recipient_id}")
-    logging.info(f"Status code: {r.status_code}")
-    logging.error("Request failed (status=%s)", r.status_code)
+    _log.info(f"Location not sent to {recipient_id}")
+    _log.info(f"Status code: {r.status_code}")
+    _log.error("Request failed (status=%s)", r.status_code)
     return Handle(r.json())
 
 
@@ -107,14 +110,14 @@ def send_image(
             "type": "image",
             "image": {"id": image, "caption": caption},
         }
-    logging.info(f"Sending image to {recipient_id}")
-    r = requests.post(url, headers=self.headers, json=data)
+    _log.info(f"Sending image to {recipient_id}")
+    r = sync_post(self, url, json=data)
     if r.status_code == 200:
-        logging.info(f"Image sent to {recipient_id}")
+        _log.info(f"Image sent to {recipient_id}")
         return r.json()
-    logging.info(f"Image not sent to {recipient_id}")
-    logging.info(f"Status code: {r.status_code}")
-    logging.error("Request failed (status=%s)", r.status_code)
+    _log.info(f"Image not sent to {recipient_id}")
+    _log.info(f"Status code: {r.status_code}")
+    _log.error("Request failed (status=%s)", r.status_code)
     return Handle(r.json())
 
 
@@ -170,14 +173,14 @@ def send_sticker(
             "type": "sticker",
             "sticker": {"id": sticker},
         }
-    logging.info(f"Sending sticker to {recipient_id}")
-    r = requests.post(url, headers=self.headers, json=data)
+    _log.info(f"Sending sticker to {recipient_id}")
+    r = sync_post(self, url, json=data)
     if r.status_code == 200:
-        logging.info(f"Sticker sent to {recipient_id}")
+        _log.info(f"Sticker sent to {recipient_id}")
         return r.json()
-    logging.info(f"Sticker not sent to {recipient_id}")
-    logging.info(f"Status code: {r.status_code}")
-    logging.error("Request failed (status=%s)", r.status_code)
+    _log.info(f"Sticker not sent to {recipient_id}")
+    _log.info(f"Status code: {r.status_code}")
+    _log.error("Request failed (status=%s)", r.status_code)
     return Handle(r.json())
 
 
@@ -222,14 +225,14 @@ def send_audio(
         "type": "audio",
         "audio": audio_payload,
     }
-    logging.info(f"Sending audio to {recipient_id}")
-    r = requests.post(url, headers=self.headers, json=data)
+    _log.info(f"Sending audio to {recipient_id}")
+    r = sync_post(self, url, json=data)
     if r.status_code == 200:
-        logging.info(f"Audio sent to {recipient_id}")
+        _log.info(f"Audio sent to {recipient_id}")
         return r.json()
-    logging.info(f"Audio not sent to {recipient_id}")
-    logging.info(f"Status code: {r.status_code}")
-    logging.error("Request failed (status=%s)", r.status_code)
+    _log.info(f"Audio not sent to {recipient_id}")
+    _log.info(f"Status code: {r.status_code}")
+    _log.error("Request failed (status=%s)", r.status_code)
     return Handle(r.json())
 
 
@@ -280,14 +283,14 @@ def send_video(
             "type": "video",
             "video": {"id": video, "caption": caption},
         }
-    logging.info(f"Sending video to {recipient_id}")
-    r = requests.post(url, headers=self.headers, json=data)
+    _log.info(f"Sending video to {recipient_id}")
+    r = sync_post(self, url, json=data)
     if r.status_code == 200:
-        logging.info(f"Video sent to {recipient_id}")
+        _log.info(f"Video sent to {recipient_id}")
         return r.json()
-    logging.info(f"Video not sent to {recipient_id}")
-    logging.info(f"Status code: {r.status_code}")
-    logging.error("Request failed (status=%s)", r.status_code)
+    _log.info(f"Video not sent to {recipient_id}")
+    _log.info(f"Status code: {r.status_code}")
+    _log.error("Request failed (status=%s)", r.status_code)
     return Handle(r.json())
 
 
@@ -338,12 +341,12 @@ def send_document(
         "document": document_payload,
     }
 
-    logging.info(f"Sending document to {recipient_id}")
-    r = requests.post(url, headers=self.headers, json=data)
+    _log.info(f"Sending document to {recipient_id}")
+    r = sync_post(self, url, json=data)
     if r.status_code == 200:
-        logging.info(f"Document sent to {recipient_id}")
+        _log.info(f"Document sent to {recipient_id}")
         return r.json()
-    logging.info(f"Document not sent to {recipient_id}")
-    logging.info(f"Status code: {r.status_code}")
-    logging.error("Request failed (status=%s)", r.status_code)
+    _log.info(f"Document not sent to {recipient_id}")
+    _log.info(f"Status code: {r.status_code}")
+    _log.error("Request failed (status=%s)", r.status_code)
     return Handle(r.json())

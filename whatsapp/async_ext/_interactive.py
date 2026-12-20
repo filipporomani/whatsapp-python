@@ -11,6 +11,9 @@ import aiohttp
 from ..errors import Handle
 
 from ._helpers import messages_url, optional_header_footer, text_object
+from .._http import async_session
+
+_log = logging.getLogger("whatsapp")
 
 
 async def _post_interactive(
@@ -25,12 +28,12 @@ async def _post_interactive(
         "interactive": interactive,
     }
 
-    async with aiohttp.ClientSession() as session:
+    async with async_session(self) as session:
         async with session.post(endpoint, headers=self.headers, json=data) as r:
             payload = await r.json()
             if r.status == 200:
                 return payload
-            logging.error("Request failed (status=%s)", r.status)
+            _log.error("Request failed (status=%s)", r.status)
             return Handle(payload)
 
 
@@ -75,7 +78,7 @@ async def send_flow(
         "action": {"name": "flow", "parameters": parameters},
     }
     optional_header_footer(interactive, header=header, footer=footer)
-    logging.info("Sending Flow message to %s", recipient_id)
+    _log.info("Sending Flow message to %s", recipient_id)
     return await _post_interactive(self, recipient_id, interactive, sender=sender)
 
 
@@ -99,7 +102,7 @@ async def send_catalog_message(
         "action": action,
     }
     optional_header_footer(interactive, footer=footer)
-    logging.info("Sending catalog message to %s", recipient_id)
+    _log.info("Sending catalog message to %s", recipient_id)
     return await _post_interactive(self, recipient_id, interactive, sender=sender)
 
 
@@ -123,7 +126,7 @@ async def send_product(
     if body:
         interactive["body"] = {"text": body}
     optional_header_footer(interactive, footer=footer)
-    logging.info("Sending product message to %s", recipient_id)
+    _log.info("Sending product message to %s", recipient_id)
     return await _post_interactive(self, recipient_id, interactive, sender=sender)
 
 
@@ -145,7 +148,7 @@ async def send_product_list(
         "action": {"catalog_id": catalog_id, "sections": list(sections)},
     }
     optional_header_footer(interactive, footer=footer)
-    logging.info("Sending product list to %s", recipient_id)
+    _log.info("Sending product list to %s", recipient_id)
     return await _post_interactive(self, recipient_id, interactive, sender=sender)
 
 
@@ -168,7 +171,7 @@ async def send_address_message(
         "action": {"name": "address_message", "parameters": params},
     }
     optional_header_footer(interactive, header=header, footer=footer)
-    logging.info("Sending address message to %s", recipient_id)
+    _log.info("Sending address message to %s", recipient_id)
     return await _post_interactive(self, recipient_id, interactive, sender=sender)
 
 
@@ -188,5 +191,5 @@ async def send_call_permission_request(
     if body:
         interactive["body"] = {"text": body}
     optional_header_footer(interactive, header=header, footer=footer)
-    logging.info("Sending call permission request to %s", recipient_id)
+    _log.info("Sending call permission request to %s", recipient_id)
     return await _post_interactive(self, recipient_id, interactive, sender=sender)
