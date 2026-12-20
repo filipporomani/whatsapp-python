@@ -1,6 +1,10 @@
 # whatsapp-python 5.1.0
 
-Additive release on top of 5.0.0. No breaking changes.
+Additive release on top of 5.0.0. No breaking changes to the API.
+
+## License change
+
+From this release the project is licensed under the **Apache License 2.0** (previously AGPL-3.0). Apache-2.0 is permissive, includes an explicit patent grant, and is accepted by most corporate open-source policies. Versions already published under the AGPL remain available under that license for those who obtained them. Attribution to the original `heyoo` project is kept in `NOTICE`.
 
 ## New features
 

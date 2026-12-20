@@ -320,6 +320,6 @@ For >1.1.2, messages are objects — update call sites to the new methods.
 
 Questions or bugs? [Open an issue](https://github.com/filipporomani/whatsapp-python/issues/new/choose).
 
-Licensed under the [GNU Affero General Public License v3](LICENSE).
+Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attribution.
 
 [^1]: https://developers.facebook.com/docs/whatsapp/cloud-api
