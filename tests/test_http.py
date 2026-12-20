@@ -176,3 +176,26 @@ def test_async_timeout_passed(monkeypatch):
 )
 def test_is_trusted_host(url, ok):
     assert _http.is_trusted_host(url) is ok
+
+
+def test_async_session_trusts_proxy_env():
+    """aiohttp ignores HTTP(S)_PROXY unless trust_env=True (requests honours it)."""
+    import asyncio
+
+    from whatsapp._http import async_session, close_async_session
+
+    client = make_client(AsyncWhatsApp) if "make_client" in globals() else None
+    if client is None:
+        from whatsapp import AsyncWhatsApp as _A
+
+        client = _A(
+            token="t", phone_number_id={"m": "1"}, version="v27.0", logger=False
+        )
+
+    async def run():
+        async with async_session(client):
+            session = client._aio_session[1]
+            assert session.trust_env is True
+        await close_async_session(client)
+
+    asyncio.run(run())

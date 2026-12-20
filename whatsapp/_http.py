@@ -223,8 +223,10 @@ class _SessionContext:
         loop = asyncio.get_running_loop()
         holder = getattr(client, "_aio_session", None)
         if holder is None or holder[0] is not loop or holder[1].closed:
+            # trust_env=True so HTTP(S)_PROXY / NO_PROXY and netrc are honoured,
+            # like they already are for the sync client (requests).
             session = aiohttp.ClientSession(
-                timeout=aiohttp.ClientTimeout(total=timeout)
+                timeout=aiohttp.ClientTimeout(total=timeout), trust_env=True
             )
             holder = (loop, session)
             client._aio_session = holder
@@ -243,3 +245,29 @@ async def close_async_session(client) -> None:
     if holder is not None and not holder[1].closed:
         await holder[1].close()
     client._aio_session = None
+
+
+# ------------------------------------------------- "POST json, raise on error"
+
+
+def sync_post_json(client, url: str, payload: Any) -> Any:
+    """POST ``payload``; return the JSON body, or raise via ``Handle``."""
+    from .errors import Handle
+
+    r = sync_post(client, url, json=payload)
+    if r.status_code == 200:
+        return r.json()
+    _log.error("Request failed (status=%s)", r.status_code)
+    return Handle(r.json())
+
+
+async def async_post_json(client, url: str, payload: Any) -> Any:
+    """Async twin of :func:`sync_post_json`."""
+    from .errors import Handle
+
+    async with async_session(client) as session:
+        async with session.post(url, headers=client.headers, json=payload) as r:
+            if r.status == 200:
+                return await r.json()
+            _log.error("Request failed (status=%s)", r.status)
+            return Handle(await r.json())
