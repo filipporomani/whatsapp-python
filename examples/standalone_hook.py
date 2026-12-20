@@ -39,13 +39,13 @@ def on_interactive(msg):
     reply = msg.interactive or {}
     kind = reply.get("type")
     if kind:
-        logging.info("Interactive reply %s: %s", reply[kind]["id"], reply[kind]["title"])
+        logging.info("Interactive reply of type %s received", kind)
 
 
 @messenger.on_location
 def on_location(msg):
     loc = msg.location or {}
-    logging.info("Location: %s, %s", loc.get("latitude"), loc.get("longitude"))
+    logging.info("Location received: %s", bool(loc))
 
 
 def _save_media(kind: str, msg, media: dict | None) -> None:
