@@ -5,6 +5,31 @@ class Handler(Exception):
         self.error = error
 
 
+class FlowValidationError(Handler):
+    """Raised (``strict=True``) when a Flows API response has ``validation_errors``."""
+
+    def __init__(self, errors: list, flow_id: str | None = None):
+        self.errors = list(errors)
+        self.flow_id = flow_id
+        parts = []
+        for e in self.errors[:3]:
+            if isinstance(e, dict):
+                where = e.get("path") or ""
+                if e.get("line_start") is not None:
+                    where = f"{where}:{e['line_start']}" if where else f"line {e['line_start']}"
+                msg = str(e.get("message") or e.get("error") or "validation error")
+                parts.append(f"{msg} ({where})" if where else msg)
+            else:
+                parts.append(str(e))
+        more = f" (+{len(self.errors) - 3} more)" if len(self.errors) > 3 else ""
+        message = "Flow validation failed: " + "; ".join(parts) + more
+        super().__init__({"message": message, "validation_errors": self.errors, "flow_id": flow_id})
+        Exception.__init__(self, message)
+
+    def __str__(self) -> str:
+        return str(self.args[0]) if self.args else ""
+
+
 class AuthException(Exception):  # invoked by code 0
     pass
 

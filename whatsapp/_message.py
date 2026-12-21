@@ -159,6 +159,10 @@ class _MessageBase:
 
 
 class Message(_MessageBase):
+    def wait_for_reply(self, filters=None, timeout: float | None = 60.0) -> Message:
+        """Block until this user sends another message (same receiving number)."""
+        return self.instance.listen(self, filters=filters, timeout=timeout)
+
     def _post(self, url: str, payload: dict) -> dict:
         r = sync_post(self.instance, url, json=payload)
         if r.status_code == 200:
@@ -192,6 +196,10 @@ class Message(_MessageBase):
 
 
 class AsyncMessage(_MessageBase):
+    async def wait_for_reply(self, filters=None, timeout: float | None = 60.0) -> AsyncMessage:
+        """Await this user's next message (same receiving number)."""
+        return await self.instance.listen(self, filters=filters, timeout=timeout)
+
     async def _post(self, url: str, payload: dict) -> dict:
         async with async_session(self.instance) as session:
             async with session.post(

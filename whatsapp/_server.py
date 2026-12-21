@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import json
 import logging
+from contextlib import asynccontextmanager
 
 try:
     from fastapi import APIRouter, FastAPI, Request
@@ -91,9 +93,53 @@ def build_router(client) -> APIRouter:
 
         store = client.dedupe_store
         failed = False
+
+        async def release(key):
+            if key is not None and store is not None:
+                try:
+                    res = store.discard(key)
+                    if inspect.isawaitable(res):
+                        await res
+                except Exception:
+                    _log.warning("Dedupe discard failed")
+
+        async def run(kind, payload, msg, key) -> bool:
+            """Run the handler chain of one event; False on error."""
+            try:
+                if kind == "message":
+                    chosen = None
+                    for flt, fn in client._filtered_handlers:
+                        if flt(msg):
+                            chosen = fn
+                            break
+                    if chosen is not None:
+                        await _invoke(chosen, msg)
+                    else:
+                        specific = client._type_handlers.get(msg.type)
+                        if specific is not None:
+                            await _invoke(specific, msg)
+                        await _invoke(client.message_handler, msg)
+                    await _invoke(client.other_handler, msg)
+                elif kind == "status":
+                    if client.status_handler is not None:
+                        raw = payload["entry"][0]["changes"][0]["value"]["statuses"][0]
+                        await _invoke(client.status_handler, StatusUpdate.from_dict(raw))
+                    await _invoke(client.other_handler, payload)
+                else:
+                    await _invoke(client.other_handler, payload)
+                return True
+            except asyncio.CancelledError:
+                await release(key)
+                raise
+            except Exception:
+                await release(key)
+                _log.exception("Error handling webhook event (kind=%s)", kind)
+                return False
+
         for kind, payload in split_events(data):
             key = None
             try:
+                msg = None
                 if kind == "message":
                     msg = client.create_message(data=payload)
                     key = msg.id
@@ -106,29 +152,21 @@ def build_router(client) -> APIRouter:
                     if not fresh:
                         key = None
                         continue
-                if kind == "message":
-                    specific = client._type_handlers.get(msg.type)
-                    if specific is not None:
-                        await _invoke(specific, msg)
-                    await _invoke(client.message_handler, msg)
-                    await _invoke(client.other_handler, msg)
-                elif kind == "status":
-                    if client.status_handler is not None:
-                        raw = payload["entry"][0]["changes"][0]["value"]["statuses"][0]
-                        await _invoke(client.status_handler, StatusUpdate.from_dict(raw))
-                    await _invoke(client.other_handler, payload)
-                else:
-                    await _invoke(client.other_handler, payload)
+                if msg is not None:
+                    consumed = client.listeners.dispatch(msg)
+                    if consumed and client.listener_consume:
+                        continue
             except Exception:
                 failed = True
-                if key is not None and store is not None:
-                    try:
-                        res = store.discard(key)
-                        if inspect.isawaitable(res):
-                            await res
-                    except Exception:
-                        _log.warning("Dedupe discard failed")
+                await release(key)
                 _log.exception("Error handling webhook event (kind=%s)", kind)
+                continue
+            if client.background_handlers:
+                task = asyncio.ensure_future(run(kind, payload, msg, key))
+                client._bg_tasks.add(task)
+                task.add_done_callback(client._bg_tasks.discard)
+            elif not await run(kind, payload, msg, key):
+                failed = True
         if failed:
             return JSONResponse(
                 {"success": False, "error": "Internal error"}, status_code=500
@@ -139,6 +177,19 @@ def build_router(client) -> APIRouter:
 
 
 def build_app(client) -> FastAPI:
-    app = FastAPI()
+    @asynccontextmanager
+    async def lifespan(app):
+        try:
+            yield
+        finally:
+            # Do not hang shutdown on handlers still waiting for a reply.
+            client.listeners.cancel()
+            tasks = list(client._bg_tasks)
+            for t in tasks:
+                t.cancel()
+            if tasks:
+                await asyncio.gather(*tasks, return_exceptions=True)
+
+    app = FastAPI(lifespan=lifespan)
     app.include_router(client.router)
     return app

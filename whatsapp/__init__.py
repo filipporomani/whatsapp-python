@@ -32,6 +32,42 @@ from .async_ext._buttons import (
 from .async_ext._buttons import (
     send_reply_button as async_send_reply_button,
 )
+from .async_ext._flows import (
+    create_flow as async_create_flow,
+)
+from .async_ext._flows import (
+    delete_flow as async_delete_flow,
+)
+from .async_ext._flows import (
+    deprecate_flow as async_deprecate_flow,
+)
+from .async_ext._flows import (
+    download_flow_json as async_download_flow_json,
+)
+from .async_ext._flows import (
+    get_flow as async_get_flow,
+)
+from .async_ext._flows import (
+    get_flow_preview as async_get_flow_preview,
+)
+from .async_ext._flows import (
+    list_flow_assets as async_list_flow_assets,
+)
+from .async_ext._flows import (
+    list_flows as async_list_flows,
+)
+from .async_ext._flows import (
+    migrate_flows as async_migrate_flows,
+)
+from .async_ext._flows import (
+    publish_flow as async_publish_flow,
+)
+from .async_ext._flows import (
+    update_flow_json as async_update_flow_json,
+)
+from .async_ext._flows import (
+    update_flow_metadata as async_update_flow_metadata,
+)
 from .async_ext._interactive import (
     send_address_message as async_send_address_message,
 )
@@ -184,6 +220,20 @@ from .ext._buttons import (
     send_location_request,
     send_reply_button,
 )
+from .ext._flows import (
+    create_flow,
+    delete_flow,
+    deprecate_flow,
+    download_flow_json,
+    get_flow,
+    get_flow_preview,
+    list_flow_assets,
+    list_flows,
+    migrate_flows,
+    publish_flow,
+    update_flow_json,
+    update_flow_metadata,
+)
 from .ext._interactive import (
     send_address_message,
     send_call_permission_request,
@@ -242,7 +292,9 @@ from .ext._static import (
     get_video,
     is_message,
 )
+from .filters import Filter
 from .graph_api import resolve_graph_api_version
+from .listeners import ListenerCancelled, ListenerRegistry, ListenerTimeout  # noqa: F401
 from .models import (  # noqa: F401
     BusinessProfile,
     Contact,
@@ -334,6 +386,8 @@ class WhatsApp:
         dedupe: bool = True,
         dedupe_size: int = 2048,
         dedupe_store: Any = None,
+        background_handlers: bool = False,
+        listener_consume: bool = True,
     ):
         """
         Initialize the WhatsApp object.
@@ -356,6 +410,14 @@ class WhatsApp:
             dedupe: Skip duplicate webhook deliveries
             dedupe_size: Size of the in-memory dedupe store
             dedupe_store: Custom store with ``begin(key)``/``discard(key)``
+            background_handlers: Return 200 to Meta immediately and run the
+                handlers as background asyncio tasks (needed for handlers that
+                wait with ``listen``/``wait_for_reply`` for a long time). Handler
+                errors are logged and the event's dedupe key is released so
+                Meta's retry can reprocess it. Pending tasks are cancelled on
+                app shutdown (lifespan) when the app is built by ``wa.app``.
+            listener_consume: A message that resolves a listener is not passed
+                to the regular handlers (set False to also run them).
         """
         _log.addHandler(logging.NullHandler())
         if logger is False:
@@ -408,6 +470,11 @@ class WhatsApp:
         else:
             self.dedupe_store = None
         self._type_handlers: dict = {}
+        self._filtered_handlers: list = []
+        self.background_handlers = background_handlers
+        self.listener_consume = listener_consume
+        self.listeners = ListenerRegistry()
+        self._bg_tasks: set = set()
         self.status_handler: Callable[..., Any] | None = None
         self._session = None
         self._aio_session = None
@@ -508,6 +575,18 @@ class WhatsApp:
     delete_template = delete_template
     get_business_profile = get_business_profile
     update_business_profile = update_business_profile
+    create_flow = create_flow
+    update_flow_metadata = update_flow_metadata
+    update_flow_json = update_flow_json
+    list_flows = list_flows
+    get_flow = get_flow
+    get_flow_preview = get_flow_preview
+    list_flow_assets = list_flow_assets
+    download_flow_json = download_flow_json
+    publish_flow = publish_flow
+    deprecate_flow = deprecate_flow
+    delete_flow = delete_flow
+    migrate_flows = migrate_flows
 
     def create_message(self, **kwargs) -> Message:
         """Create a message object (data, content, to, rec_type)."""
@@ -520,9 +599,55 @@ class WhatsApp:
 
         return deco if handler is None else deco(handler)
 
-    def on_message(self, handler: Callable[..., Any] | None = None):
-        """Set the handler for incoming messages (usable as decorator)."""
-        return self._register("message_handler", handler)
+    def on_message(
+        self,
+        handler: Callable[..., Any] | None = None,
+        *,
+        filters: Callable[[Any], bool] | None = None,
+    ):
+        """Set the handler for incoming messages (usable as decorator).
+
+        With ``filters`` the handler is added to an ordered list: for each
+        message the first handler whose filter matches runs instead of the
+        type handler / general message handler. If none matches, the usual
+        handlers run.
+        """
+        if filters is None:
+            return self._register("message_handler", handler)
+
+        def deco(fn):
+            self._filtered_handlers.append((filters, fn))
+            return fn
+
+        return deco if handler is None else deco(handler)
+
+    def _listen_args(self, sender, phone_number_id):
+        if sender is not None and not isinstance(sender, (str, int)):
+            phone_number_id = phone_number_id or getattr(sender, "phone_number_id", None)
+            sender = getattr(sender, "sender", None) or getattr(sender, "user_id", None)
+        return (str(sender) if sender is not None else None), phone_number_id
+
+    def listen(
+        self,
+        sender: Any = None,
+        *,
+        filters: Callable[[Any], bool] | None = None,
+        timeout: float | None = 60.0,
+        phone_number_id: str | None = None,
+    ) -> Message:
+        """Block until ``sender`` (phone, BSUID or Message) sends a matching message.
+
+        Raises :class:`ListenerTimeout` / :class:`ListenerCancelled`.
+        """
+        user, pid = self._listen_args(sender, phone_number_id)
+        flt = filters if filters is None or isinstance(filters, Filter) else Filter(filters)
+        lst = self.listeners.register(user, filters=flt, phone_number_id=pid)
+        return self.listeners.wait(lst, timeout)
+
+    def cancel_listeners(self, sender: Any = None) -> int:
+        """Cancel pending listeners of ``sender`` (all if None)."""
+        user, _ = self._listen_args(sender, None)
+        return self.listeners.cancel(user)
 
     def on_event(self, handler: Callable[..., Any] | None = None):
         """Set the handler for other events (usable as decorator)."""
@@ -661,6 +786,18 @@ class AsyncWhatsApp(WhatsApp):
     delete_template = async_delete_template
     get_business_profile = async_get_business_profile
     update_business_profile = async_update_business_profile
+    create_flow = async_create_flow
+    update_flow_metadata = async_update_flow_metadata
+    update_flow_json = async_update_flow_json
+    list_flows = async_list_flows
+    get_flow = async_get_flow
+    get_flow_preview = async_get_flow_preview
+    list_flow_assets = async_list_flow_assets
+    download_flow_json = async_download_flow_json
+    publish_flow = async_publish_flow
+    deprecate_flow = async_deprecate_flow
+    delete_flow = async_delete_flow
+    migrate_flows = async_migrate_flows
 
     def handle(self, data: dict):
         return Handle(data)
@@ -668,6 +805,20 @@ class AsyncWhatsApp(WhatsApp):
     def create_message(self, **kwargs) -> AsyncMessage:
         """Create an async message object (data, content, to, rec_type)."""
         return AsyncMessage(**kwargs, instance=self)
+
+    async def listen(
+        self,
+        sender: Any = None,
+        *,
+        filters: Callable[[Any], bool] | None = None,
+        timeout: float | None = 60.0,
+        phone_number_id: str | None = None,
+    ) -> AsyncMessage:
+        """Await the next matching message from ``sender`` (see ``WhatsApp.listen``)."""
+        user, pid = self._listen_args(sender, phone_number_id)
+        flt = filters if filters is None or isinstance(filters, Filter) else Filter(filters)
+        lst = self.listeners.register(user, filters=flt, phone_number_id=pid)
+        return await self.listeners.await_(lst, timeout)
 
     async def aclose(self) -> None:
         await close_async_session(self)
