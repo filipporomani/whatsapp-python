@@ -10,6 +10,7 @@ __all__ = [
     "ReactionContent", "InteractiveReply", "ButtonContent", "OrderContent",
     "SystemContent", "ReferralContent", "InboundMessage", "SendResult",
     "Template", "BusinessProfile", "parse_templates", "parse_business_profile",
+    "FlowValidationIssue", "Flow", "parse_flows",
 ]
 
 
@@ -447,3 +448,83 @@ def parse_business_profile(response: Any) -> BusinessProfile:
     items = _d(response).get("data") or []
     first = items[0] if items and isinstance(items, list) else {}
     return BusinessProfile.from_dict(first)
+
+
+def _opt_int(x: Any) -> int | None:
+    return x if isinstance(x, int) and not isinstance(x, bool) else None
+
+
+@dataclass(frozen=True)
+class FlowValidationIssue:
+    error: str | None = None
+    error_type: str | None = None
+    message: str | None = None
+    line_start: int | None = None
+    line_end: int | None = None
+    column_start: int | None = None
+    column_end: int | None = None
+    path: str | None = None
+
+    @classmethod
+    def from_dict(cls, data: Any) -> FlowValidationIssue:
+        data = _d(data)
+        return cls(
+            error=data.get("error"),
+            error_type=data.get("error_type"),
+            message=data.get("message"),
+            line_start=_opt_int(data.get("line_start")),
+            line_end=_opt_int(data.get("line_end")),
+            column_start=_opt_int(data.get("column_start")),
+            column_end=_opt_int(data.get("column_end")),
+            path=data.get("path"),
+        )
+
+
+@dataclass(frozen=True)
+class Flow:
+    id: str | None = None
+    name: str | None = None
+    status: str | None = None
+    categories: list[str] = field(default_factory=list)
+    validation_errors: list[FlowValidationIssue] = field(default_factory=list)
+    json_version: str | None = None
+    data_api_version: str | None = None
+    endpoint_uri: str | None = None
+    preview_url: str | None = None
+    preview_expires_at: str | None = None
+    can_send_message: str | None = None
+    raw: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    @classmethod
+    def from_dict(cls, data: Any) -> Flow:
+        data = _d(data)
+        preview = _d(data.get("preview"))
+        cats = data.get("categories")
+        errs = data.get("validation_errors")
+        can_send = data.get("can_send_message")
+        if can_send is None:
+            health = _d(data.get("health_status"))
+            can_send = health.get("can_send_message")
+        return cls(
+            id=data.get("id"),
+            name=data.get("name"),
+            status=data.get("status"),
+            categories=[str(c) for c in cats] if isinstance(cats, list) else [],
+            validation_errors=[
+                FlowValidationIssue.from_dict(e) for e in errs if isinstance(e, dict)
+            ] if isinstance(errs, list) else [],
+            json_version=data.get("json_version"),
+            data_api_version=data.get("data_api_version"),
+            endpoint_uri=data.get("endpoint_uri"),
+            preview_url=preview.get("preview_url"),
+            preview_expires_at=preview.get("expires_at"),
+            can_send_message=can_send if isinstance(can_send, str) else None,
+            raw=data,
+        )
+
+
+def parse_flows(response: Any) -> list[Flow]:
+    items = _d(response).get("data") or []
+    if not isinstance(items, list):
+        return []
+    return [Flow.from_dict(f) for f in items if isinstance(f, dict)]

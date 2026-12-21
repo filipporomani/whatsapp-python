@@ -89,6 +89,8 @@ asyncio.run(main())
 - Incoming message parsing (including reactions)
 - Delivery/read status updates (`on_status`)
 - Message template and business-profile management
+- Flows management: create, update, validate, preview, publish, deprecate, delete, migrate
+- Message filters and conversation listeners (`wa.listen`, `msg.wait_for_reply`)
 
 ## Webhook security
 
@@ -159,6 +161,54 @@ def on_event(payload):         # every event, after the handlers above
 Each webhook delivery is split into one event per message or status, so handlers always see a single event.
 
 Duplicate deliveries are skipped by message id (Meta retries when it does not get a fast 2xx). The default store is in memory (`dedupe=True`, `dedupe_size=2048`). To share state across workers, pass your own `dedupe_store` with `begin(key) -> bool` and `discard(key)` methods, for example backed by Redis.
+
+## Filters and conversation listeners
+
+`whatsapp.filters` has ready-made filters that combine with `&`, `|` and `~`. Pass them to `on_message(filters=...)`: the first filtered handler that matches runs instead of the type handlers.
+
+```python
+from whatsapp import filters
+
+@wa.on_message(filters=filters.text & filters.startswith("/start"))
+def start(msg):
+    msg.reply("Hello!")
+```
+
+Available: `text`, `image`, `video`, `audio`, `document`, `sticker`, `location`, `reaction`, `interactive`, `button_reply`, `type_(...)`, `regex(...)`, `contains(...)`, `startswith(...)`, `equals(...)`, `sender(...)` (phone number or BSUID), `callback_data(...)`, `group`.
+
+A listener waits for the same user's next message inside a handler, so a conversation reads top to bottom:
+
+```python
+@wa.on_text
+async def ask(msg):                       # AsyncWhatsApp
+    await msg.reply("Your name?")
+    try:
+        answer = await msg.wait_for_reply(filters=filters.text, timeout=120)
+    except ListenerTimeout:
+        return
+    await answer.reply(f"Hi {answer.content}!")
+```
+
+- `wa.listen(sender=None, *, filters=None, timeout=60.0, phone_number_id=None)` and `msg.wait_for_reply(filters=None, timeout=60.0)` are coroutines on `AsyncWhatsApp`; on `WhatsApp` they block the calling thread, which is fine because sync handlers run in a thread pool.
+- The message that resolves a listener is not passed to the regular handlers (`listener_consume=False` changes that).
+- A handler that waits holds Meta's webhook request open, and Meta retries after about 20 seconds. Create the client with `background_handlers=True` to answer 200 immediately and run the handlers in the background. Handler errors are then logged and the dedupe key is released so a retry can reprocess the event.
+- `wa.cancel_listeners(sender)` and `ListenerTimeout` / `ListenerCancelled` (in `whatsapp`) cover cancellation and timeouts. Pending listeners are cancelled when the standalone app shuts down; if you mount `wa.router` in your own app, call `wa.listeners.cancel()` on shutdown.
+- A listener is keyed by the sender's phone number or BSUID, whichever the message carries.
+
+See `examples/conversation_listener.py`.
+
+## Flows management
+
+Create and manage WhatsApp Flows from Python (`business_account_id` is required).
+
+```python
+flow = wa.create_flow("Booking", ["APPOINTMENT_BOOKING"], flow_json=flow_dict, strict=True)
+wa.update_flow_json(flow["id"], "flow.json", strict=True)   # dict, JSON string, bytes or a file path
+print(wa.get_flow_preview(flow["id"])["preview"]["preview_url"])
+wa.publish_flow(flow["id"])
+```
+
+`create_flow`, `update_flow_metadata`, `update_flow_json`, `list_flows`, `get_flow` (with `fields=` and `health_phone_number_id=`), `get_flow_preview`, `list_flow_assets`, `download_flow_json`, `publish_flow`, `deprecate_flow`, `delete_flow` (drafts only) and `migrate_flows` exist on both clients. Meta returns validation problems in `validation_errors`; with `strict=True` they raise `FlowValidationError` (`.errors`, `.flow_id`). `Flow` and `parse_flows` in `whatsapp.models` give typed access. Sending a Flow is `send_flow`; building the Flow JSON and answering encrypted Flow endpoints are not covered yet.
 
 ## Mounting in an existing FastAPI app
 
