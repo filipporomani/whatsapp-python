@@ -214,7 +214,7 @@ wa.publish_flow(flow["id"])
 
 ### Building Flow JSON in Python
 
-`whatsapp.flow_builder` has typed classes for screens, components and actions, with local checks of the rules Meta documents (unique ids, existing `Navigate` targets, a terminal screen, option ids, and so on). The default Flow JSON version is `7.2`.
+`whatsapp.flow_builder` has typed classes for screens, components and actions, with local checks of the rules Meta documents (unique ids, existing `Navigate` targets, a terminal screen, option ids, and so on). The default Flow JSON version is `7.3`.
 
 ```python
 from whatsapp.flow_builder import Complete, Flow, Footer, Screen, TextHeading
