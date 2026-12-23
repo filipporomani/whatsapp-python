@@ -56,3 +56,19 @@ There isn't any other particular guideline, feel free to contribute!
 Publishing is triggered by creating a GitHub Release. The `Upload Python Package` workflow first runs ruff, mypy and pytest (`test` job), then builds and uploads (`deployment`), then installs the released version from PyPI in a clean virtualenv and checks that it imports and exposes the webhook routes (`verify`).
 
 The upload currently uses the `PYPI_API_TOKEN` secret. PyPI "Trusted Publishers" (OIDC) avoid long-lived tokens: add this repository, the workflow `python-publish.yml` and the `publish` environment as a trusted publisher in the PyPI project settings, then replace the `user`/`password` inputs of `pypa/gh-action-pypi-publish` with `permissions: id-token: write` on the `deployment` job.
+
+## Coverage and dependency audit
+
+Coverage (branch coverage of `whatsapp`, configured in `pyproject.toml`):
+
+```bash
+pip install -e '.[test]'
+pytest --cov --cov-report=term-missing --cov-report=xml
+```
+
+Vulnerability audit of the installed dependencies (same as the CI `audit` job):
+
+```bash
+pip install -e '.[server,redis]' pip-audit
+pip-audit
+```

@@ -14,7 +14,12 @@ import requests
 
 _log = logging.getLogger("whatsapp")
 
-from ._http import DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT, close_async_session
+from ._http import (
+    DEFAULT_MAX_RETRIES,
+    DEFAULT_RETRY_BACKOFF,
+    DEFAULT_TIMEOUT,
+    close_async_session,
+)
 from ._message import AsyncMessage, Message
 from ._webhook import MemoryDedupe
 from .async_ext._buttons import (
@@ -31,6 +36,12 @@ from .async_ext._buttons import (
 )
 from .async_ext._buttons import (
     send_reply_button as async_send_reply_button,
+)
+from .async_ext._flow_keys import (
+    get_business_public_key as async_get_business_public_key,
+)
+from .async_ext._flow_keys import (
+    set_business_public_key as async_set_business_public_key,
 )
 from .async_ext._flows import (
     create_flow as async_create_flow,
@@ -220,6 +231,7 @@ from .ext._buttons import (
     send_location_request,
     send_reply_button,
 )
+from .ext._flow_keys import get_business_public_key, set_business_public_key
 from .ext._flows import (
     create_flow,
     delete_flow,
@@ -293,7 +305,7 @@ from .ext._static import (
     is_message,
 )
 from .filters import Filter
-from .graph_api import resolve_graph_api_version
+from .graph_api import normalize_graph_api_version, resolve_graph_api_version
 from .listeners import ListenerCancelled, ListenerRegistry, ListenerTimeout  # noqa: F401
 from .models import (  # noqa: F401
     BusinessProfile,
@@ -388,6 +400,7 @@ class WhatsApp:
         dedupe_store: Any = None,
         background_handlers: bool = False,
         listener_consume: bool = True,
+        retry_backoff: float = DEFAULT_RETRY_BACKOFF,
     ):
         """
         Initialize the WhatsApp object.
@@ -400,11 +413,16 @@ class WhatsApp:
             update_check: Check PyPI for updates in a background thread
             verify_token: Verification token used by the webhook challenge
             debug: Enable debug logs
-            version: Graph API version (default pinned, or ``"latest"``)
+            version: Graph API version (default pinned, or ``"latest"``).
+                ``"v27.0"``, ``"27.0"`` and ``27.0`` are all normalised to
+                ``"v27.0"``; invalid values raise ``ValueError``
             app_secret: Meta app secret for webhook signatures
                 (falls back to ``WHATSAPP_APP_SECRET``)
             timeout: HTTP timeout in seconds
             max_retries: Retries on throttling responses
+            retry_backoff: Base delay in seconds for retry backoff
+                (``base * 2**attempt``; ``Retry-After`` wins when present).
+                Must be a non-negative number (keyword-only)
             business_account_id: WhatsApp Business Account ID (templates/profile)
             webhook_path: Path the webhook is served on
             dedupe: Skip duplicate webhook deliveries
@@ -443,10 +461,19 @@ class WhatsApp:
             raise ValueError("Phone number ID not provided but required")
 
         self.VERSION = VERSION
-        if version == "latest":
-            self.LATEST = resolve_graph_api_version(version)
+        if (
+            isinstance(retry_backoff, bool)
+            or not isinstance(retry_backoff, (int, float))
+            or retry_backoff < 0
+            or retry_backoff != retry_backoff
+        ):
+            raise ValueError("retry_backoff must be a non-negative number")
+        self.retry_backoff = retry_backoff
+        normalized_version = normalize_graph_api_version(version)
+        if normalized_version == "latest":
+            self.LATEST = resolve_graph_api_version("latest")
         else:
-            self.LATEST = version or DEFAULT_GRAPH_API_VERSION
+            self.LATEST = normalized_version
 
         if update_check is True:
             threading.Thread(
@@ -587,6 +614,8 @@ class WhatsApp:
     deprecate_flow = deprecate_flow
     delete_flow = delete_flow
     migrate_flows = migrate_flows
+    get_business_public_key = get_business_public_key
+    set_business_public_key = set_business_public_key
 
     def create_message(self, **kwargs) -> Message:
         """Create a message object (data, content, to, rec_type)."""
@@ -798,6 +827,8 @@ class AsyncWhatsApp(WhatsApp):
     deprecate_flow = async_deprecate_flow
     delete_flow = async_delete_flow
     migrate_flows = async_migrate_flows
+    get_business_public_key = async_get_business_public_key
+    set_business_public_key = async_set_business_public_key
 
     def handle(self, data: dict):
         return Handle(data)
