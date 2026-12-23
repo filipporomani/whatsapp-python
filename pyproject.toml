@@ -59,9 +59,10 @@ Changelog = "https://github.com/filipporomani/whatsapp-python/releases"
 server = ["fastapi", "uvicorn"]
 dotenv = ["python-dotenv"]
 redis = ["redis"]
-test = ["pytest>=8.0", "httpx", "fastapi", "uvicorn"]
+flows = ["cryptography>=42"]
+test = ["pytest>=8.0", "pytest-cov", "httpx", "fastapi", "uvicorn", "cryptography>=42"]
 lint = ["ruff", "mypy", "types-requests"]
-all = ["fastapi", "uvicorn", "python-dotenv"]
+all = ["fastapi", "uvicorn", "python-dotenv", "cryptography>=42"]
 
 [tool.hatch.version]
 path = "whatsapp/constants.py"
@@ -74,6 +75,14 @@ packages = ["whatsapp"]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 addopts = "-q"
+
+[tool.coverage.run]
+source = ["whatsapp"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
 
 [tool.ruff]
 line-length = 100

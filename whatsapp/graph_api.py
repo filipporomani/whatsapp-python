@@ -23,9 +23,11 @@ _LATEST_LABEL = "the latest graph api version is"
 logger = logging.getLogger("whatsapp")
 
 
-def normalize_graph_api_version(version: str) -> str:
-    """Normalize a Graph API version string to the ``vX.Y`` form."""
-    cleaned = (version or "").strip()
+def normalize_graph_api_version(version: str | float) -> str:
+    """Normalize a Graph API version (``"v27.0"``, ``"27.0"``, ``27.0``) to ``vX.Y``."""
+    if isinstance(version, bool) or not isinstance(version, (str, int, float)):
+        raise ValueError(f"Invalid Graph API version: {version!r}")
+    cleaned = str(version).strip()
     if not cleaned:
         raise ValueError("Graph API version must be a non-empty string")
     if cleaned.lower() == "latest":

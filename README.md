@@ -20,9 +20,11 @@ Optional extras:
 
 - `server`: FastAPI + uvicorn, needed for the webhook server (`pip install "whatsapp-python[server]"`)
 - `dotenv`: python-dotenv, for loading `.env` files in the examples (`pip install "whatsapp-python[dotenv]"`)
+- `redis`: the Redis client, for `RedisDedupe` (`pip install "whatsapp-python[redis]"`)
+- `flows`: `cryptography`, for `FlowEndpoint` (`pip install "whatsapp-python[flows]"`)
 - `test`: pytest, httpx and the server dependencies (`pip install -e ".[test]"`)
 - `lint`: ruff, mypy and type stubs (`pip install -e ".[lint]"`)
-- `all`: `server` + `dotenv`
+- `all`: `server` + `dotenv` + `flows`
 
 Requires Python 3.10+.
 
@@ -74,7 +76,7 @@ asyncio.run(main())
 - The async client honours `HTTP(S)_PROXY` / `NO_PROXY`, like the sync one
 - Sync and async share the same payload builders, so both send identical requests
 - FastAPI webhook router (`wa.router`, `wa.app`) with signature verification
-- Graph API version pinned to `v27.0` by default (`version="latest"` opts into discovery from Meta's docs)
+- Graph API version pinned to `v27.0` by default (`version` accepts `"v27.0"`, `"27.0"` or `27.0`, all normalised to `v27.0`; invalid values raise `ValueError`; `version="latest"` opts into discovery from Meta's docs)
 - Timeouts and retries on throttling (429/503)
 
 ### Supported WhatsApp Cloud API features
@@ -89,7 +91,7 @@ asyncio.run(main())
 - Incoming message parsing (including reactions)
 - Delivery/read status updates (`on_status`)
 - Message template and business-profile management
-- Flows management: create, update, validate, preview, publish, deprecate, delete, migrate
+- Flows management: create, update, validate, preview, publish, deprecate, delete, migrate; a Flow JSON builder and encrypted Flow endpoints
 - Message filters and conversation listeners (`wa.listen`, `msg.wait_for_reply`)
 
 ## Webhook security
@@ -208,7 +210,52 @@ print(wa.get_flow_preview(flow["id"])["preview"]["preview_url"])
 wa.publish_flow(flow["id"])
 ```
 
-`create_flow`, `update_flow_metadata`, `update_flow_json`, `list_flows`, `get_flow` (with `fields=` and `health_phone_number_id=`), `get_flow_preview`, `list_flow_assets`, `download_flow_json`, `publish_flow`, `deprecate_flow`, `delete_flow` (drafts only) and `migrate_flows` exist on both clients. Meta returns validation problems in `validation_errors`; with `strict=True` they raise `FlowValidationError` (`.errors`, `.flow_id`). `Flow` and `parse_flows` in `whatsapp.models` give typed access. Sending a Flow is `send_flow`; building the Flow JSON and answering encrypted Flow endpoints are not covered yet.
+`create_flow`, `update_flow_metadata`, `update_flow_json`, `list_flows`, `get_flow` (with `fields=` and `health_phone_number_id=`), `get_flow_preview`, `list_flow_assets`, `download_flow_json`, `publish_flow`, `deprecate_flow`, `delete_flow` (drafts only) and `migrate_flows` exist on both clients. Meta returns validation problems in `validation_errors`; with `strict=True` they raise `FlowValidationError` (`.errors`, `.flow_id`). `Flow` and `parse_flows` in `whatsapp.models` give typed access. Sending a Flow is `send_flow`. To build the Flow JSON in Python see the next section; to answer Flow endpoint requests see "Flow endpoints" below.
+
+### Building Flow JSON in Python
+
+`whatsapp.flow_builder` has typed classes for screens, components and actions, with local checks of the rules Meta documents (unique ids, existing `Navigate` targets, a terminal screen, option ids, and so on). The default Flow JSON version is `7.2`.
+
+```python
+from whatsapp.flow_builder import Complete, Flow, Footer, Screen, TextHeading
+
+flow = Flow(screens=[
+    Screen("WELCOME", title="Welcome", terminal=True, success=True, children=[
+        TextHeading("Hello"),
+        Footer("Done", Complete()),
+    ]),
+])
+flow.assert_valid()                       # raises ValueError listing the issues
+wa.create_flow("Hello", ["OTHER"], flow_json=flow.to_dict(), strict=True)
+```
+
+`validate()` returns the list of issues, `to_json(indent=...)` gives the JSON text, and `Raw` is an escape hatch for components the builder does not model yet. The local checks are only the rules the docs state; Meta's own validation (`strict=True`) stays the final word. See `examples/flow_builder.py`.
+
+### Flow endpoints
+
+A Flow that exchanges data with your server (`data_exchange`) sends encrypted requests. `FlowEndpoint` decrypts them (RSA-OAEP + AES-GCM), checks the `X-Hub-Signature-256` signature and the optional `flow_token_signature`, dispatches to your handlers and encrypts the answer. It needs the `flows` extra (`pip install "whatsapp-python[flows]"`, which installs `cryptography`).
+
+```python
+from whatsapp.flows_endpoint import FlowEndpoint, complete, generate_key_pair, next_screen
+
+private_pem, public_pem = generate_key_pair()      # keep the private key secret
+wa.set_business_public_key(public_pem)             # Meta signs the public key on upload
+
+ep = FlowEndpoint(private_pem, app_secret="YOUR_APP_SECRET")
+
+@ep.on_init
+def start(req):
+    return next_screen("FIRST", {"greeting": "Hello"})
+
+@ep.on_data_exchange(screen="FIRST")
+async def submit(req):
+    return complete(req.flow_token, name=req.data.get("name"))
+
+app.include_router(ep.router("/flow"))             # FastAPI
+```
+
+Handlers (`on_init`, `on_back`, `on_data_exchange`, `on_error`) can be sync or async. Health-check pings and error notifications are answered automatically. Requests that cannot be decrypted get HTTP 421, bad signatures 432, and an invalid Flow token 427 (raise `FlowTokenInvalid` or pass `verify_flow_token=`); handler errors return a generic 500 and never log the decrypted payload, tokens or keys. `wa.get_business_public_key()` reads the key registered for the number. See `examples/flow_endpoint.py`.
+
 
 ## Mounting in an existing FastAPI app
 
@@ -305,11 +352,12 @@ def handle(msg):
 ## Timeouts and retries
 
 ```python
-wa = WhatsApp(token=..., phone_number_id=..., timeout=10.0, max_retries=3)
+wa = WhatsApp(token=..., phone_number_id=..., timeout=10.0, max_retries=3, retry_backoff=1.0)
 ```
 
 - `timeout` (default 30 seconds) applies to each Graph API request.
 - `max_retries` (default 2) is the number of retries on HTTP 429 and 503, with backoff that honours `Retry-After`.
+- `retry_backoff` (default 0.5, keyword-only, non-negative) is the base delay in seconds: retry `n` waits `retry_backoff * 2**n`, capped. It can also be changed later via `wa.retry_backoff = ...`.
 
 Close the client when you are done, or use it as a context manager:
 

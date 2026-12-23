@@ -20,7 +20,15 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e '.[test]'
-      - run: pytest
+      - if: matrix.python-version != '3.12'
+        run: pytest
+      - if: matrix.python-version == '3.12'
+        run: pytest --cov --cov-report=term-missing --cov-report=xml
+      - if: matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
 
   lint:
     runs-on: ubuntu-latest
@@ -32,3 +40,13 @@ jobs:
       - run: pip install -e '.[test,lint]'
       - run: ruff check whatsapp tests examples
       - run: mypy
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e '.[server,redis]' pip-audit
+      - run: pip-audit
